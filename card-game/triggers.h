@@ -25,12 +25,6 @@ struct game_event {
     bool arrived = false;
 };
 
-// Every triggered ability that can see the event and whose condition matches it triggers: it
-// waits in b.priority.pending until a player would next receive priority (rule 603.3).
-// Abilities of permanents on the battlefield see every event. A card's own ability also sees an
-// event about itself elsewhere: "when you cast this spell" on the stack, "put into a graveyard
-// from anywhere" in the graveyard. Leaves-the-battlefield events must be raised before the
-// object moves, so abilities look back in time (rule 603.10).
 void raise_event(Battle& b, const game_event& event);
 void raise_event_for(Battle& b, const card_ref& source, int controller, int source_id, const game_event& event);
 

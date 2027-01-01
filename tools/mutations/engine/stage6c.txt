@@ -50,14 +50,14 @@ if (entry.adventure && !to_library && !to_exile && resolved) {
 === adventure on stack as whole card
 @ battle.cpp
 <<<
-        entry.source = object.source;   // on the stack it has only its adventure's characteristics
+        entry.source = object.source;
 >>>
         entry.source = *form.whole_card;
 
 === adventure flag ignored elsewhere
 @ battle.cpp
 <<<
-    if (choice.adventure && !form.whole_card) return false;   // only play_card casts adventures
+    if (choice.adventure && !form.whole_card) return false;
 >>>
 
 === adventure on non-adventurer

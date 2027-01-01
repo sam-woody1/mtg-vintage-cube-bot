@@ -1,4 +1,3 @@
-# Stage 2 part 7: choices while resolving. "label | SQL" per line.
 show and tell only you | UPDATE card_effects SET target='you' WHERE card_id=1119
 show and tell any card | UPDATE card_effects SET choice_filter=NULL WHERE card_id=1119
 show and tell creatures only | UPDATE card_effects SET choice_filter='creature' WHERE card_id=1119

@@ -153,15 +153,20 @@ std::optional<mana_pool> most_colors(const card* spell, const mana_pool& pool, c
     return spent;
 }
 
-std::optional<spell_payment> plan_payment(const Player& p, const card* spell, int life, const mana_cost& cost,
-                                          const cost_choice& mana_choice,
-                                          const std::optional<mana_pool>& allocation) {
+mana_pool spendable_mana(const Player& p, const card* spell) {
     mana_pool combined = p.mana;
     for (const auto& extra : p.restricted_mana)
         if (may_spend_on(extra.restriction, spell)) {
             mana_pool copy = extra.mana;
             for (int i = 0; i < 6; ++i) *pool_slots(combined, i) += *pool_slots(copy, i);
         }
+    return combined;
+}
+
+std::optional<spell_payment> plan_payment(const Player& p, const card* spell, int life, const mana_cost& cost,
+                                          const cost_choice& mana_choice,
+                                          const std::optional<mana_pool>& allocation) {
+    auto combined = spendable_mana(p, spell);
     const auto chosen = choose_payment(combined, life, cost, mana_choice, allocation);
     if (!chosen) return std::nullopt;
     mana_pool after = combined;
@@ -225,6 +230,10 @@ std::optional<spell_payment> plan_spell_payment(const Player& p, const card& spe
     if (result) result->life += x_life;
     return result;
 }
+}
+
+mana_pool spendable_mana(const payment_due& due) {
+    return spendable_mana(due.game.players[due.game.paying_player], due.spell ? &due.spell->get() : nullptr);
 }
 
 bool can_pay(const payment_due& due, const std::optional<mana_pool>& allocation) {
@@ -1367,7 +1376,6 @@ bool tap_for_mana(Battle& b, int player_index, int permanent_index){
     return activate_mana_ability(b, player_index, object.id, 0, 0);
 }
 
-// Use the pointer right away; don't store it (removing a permanent can invalidate it).
 permanent* find_permanent(Battle& b, int id){
     return const_cast<permanent*>(find_permanent(static_cast<const Battle&>(b), id));
 }
@@ -1494,4 +1502,3 @@ bool keep_hand(Battle& b, int player_index){
     }
     return true;
 }
-

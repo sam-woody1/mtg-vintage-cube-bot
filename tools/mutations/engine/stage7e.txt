@@ -1,6 +1,3 @@
-# Stage 7 part 2 (lane B): additional cost kinds, sacrifice as an alternative cost, delve, buyback,
-# hand_to_library_top, look_rest 'graveyard', counted looks and searches for up to N cards.
-
 === chosen sacrifice not required
 @ battle.cpp
 <<<
@@ -156,9 +153,6 @@
     if (buyback) base += buyback->mana;
 >>>
 
-# Equivalent mutant removed: loosening "delved > total.generic_cost" leaves a negative generic
-# cost, which pay() in mana.cpp refuses, so the cast fails either way (the 6-card delve test).
-
 === delve pays nothing
 @ battle.cpp
 <<<
@@ -281,16 +275,16 @@
 @ hand_choice.cpp
 <<<
     if (picks == 0) return false;
-    if (ids.size() == 1) {   // one card, one order
+    if (ids.size() == 1) {
 >>>
-    if (ids.size() == 1) {   // one card, one order
+    if (ids.size() == 1) {
 
 === hand to library with one card asks
 @ hand_choice.cpp
 <<<
-    if (ids.size() == 1) {   // one card, one order
+    if (ids.size() == 1) {
 >>>
-    if (false) {   // one card, one order
+    if (false) {
 
 === hand to library one card stays
 @ hand_choice.cpp
@@ -353,9 +347,9 @@
 === search up to N picks one
 @ library_search.cpp
 <<<
-        if (request->spec.count > 1) {   // "up to N": pick on, then move them together
+        if (request->spec.count > 1) {
 >>>
-        if (false) {   // "up to N": pick on, then move them together
+        if (false) {
 
 === search picks a card twice
 @ library_search.cpp
@@ -430,9 +424,6 @@
     if (option.sacrifice > 0) option.sacrifice_filter = read_sacrifice_filter(row.text("sacrifice_filter"));
 >>>
     if (option.sacrifice > 0) option.sacrifice_filter = parse_target_filter(row.text("sacrifice_filter"));
-
-# Equivalent mutant removed: letting a sacrifice go without sacrifice_filter still fails, since
-# read_sacrifice_filter refuses the empty filter text (the "sacrificing anything" rejected row).
 
 === loader sacrifice filter alone
 @ cards.cpp
@@ -666,7 +657,7 @@
 === loader search count ignored
 @ cards.cpp
 <<<
-            if (e.amount > 1) search->count = e.amount;   // "up to N cards"
+            if (e.amount > 1) search->count = e.amount;
 >>>
 
 === loader hand to library for anyone

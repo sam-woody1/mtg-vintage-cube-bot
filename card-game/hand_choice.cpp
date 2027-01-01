@@ -100,6 +100,7 @@ std::vector<int> known_library_cards(const Battle& b, int viewer, int owner) {
 
 void engine_detail::reveal_hand(Battle& b, int viewer, int owner) {
     if (viewer == owner) return;
+    b.players[owner].previous_hand_seen_by_opponent = {};
     auto& seen = b.players[owner].hand_seen_by_opponent;
     seen.clear();
     for (const auto& object : b.players[owner].hand) seen.push_back(object.id);

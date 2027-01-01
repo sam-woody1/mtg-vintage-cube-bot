@@ -99,7 +99,7 @@
 === target card snapshot missing
 @ resolution.cpp
 <<<
-                progress.target_card = card_ref{engine_detail::definition_at(b, *location)};   // a snapshot
+                progress.target_card = card_ref{engine_detail::definition_at(b, *location)};
 >>>
                 (void)location;
 
@@ -178,4 +178,3 @@
             case effect_action::sacrifice_unchosen: break;
             case effect_action::sacrifice:
                 for (int id : held)
-

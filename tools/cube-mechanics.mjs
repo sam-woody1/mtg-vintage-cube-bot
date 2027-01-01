@@ -1,4 +1,3 @@
-// Heuristic requirements for the audit, with status at the engine level.
 export const mechanics = {
   multiple_faces: ["missing", "Card faces and legal face selection."],
   special_layout: ["review", "Layout-specific play and state rules."],
@@ -102,8 +101,6 @@ export function detectMechanics(record, faces) {
   if (keywords.some(keyword => combatKeywords.has(keyword))) tags.add("combat_keyword_or_restriction");
   if (faces.length > 1) tags.add("multiple_faces");
   if (record.layout !== "normal") tags.add("special_layout");
-  // Games describes the chosen printing, so a digital printing alone is
-  // insufficient to establish that the Oracle identity is digital-only.
   if (record.name === "Gleemox") tags.add("digital_only_card");
   for (const face of faces) {
     if (/\b(?:Planeswalker|Battle)\b/u.test(face.type_line ?? "")) tags.add("special_permanent_type");

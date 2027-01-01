@@ -32,11 +32,10 @@ action, every answer and every state is kept for each game, so any change in beh
 engine is meant to alter them, look at one game first (set `AUDIT_TRACE` to a folder and compare the files of both
 versions), then run `rules_audit_tests recorded` with `AUDIT_RECORD=1` and put its lines in `recorded_games.inc`.
 
-From the build directory:
+Run the suite or select groups and probes from the build directory. Set `AUDIT_VERBOSE=1` to show passing checks.
 
-    rules_audit_tests                    # everything
-    rules_audit_tests r2 c2_f            # one group, one probe
-    set AUDIT_VERBOSE=1                  # show the checks that pass too
+    rules_audit_tests
+    rules_audit_tests r2 c2_f
 
 CTest runs every group as its own test (`rules_audit_<group>`), so they run side by side with `-j`.
 

@@ -16,7 +16,7 @@ const sha256 = data => createHash("sha256").update(data).digest("hex");
 const nameKey = name => name.trim().normalize("NFC").toLowerCase();
 const cubePath = new URL("../CubeList.txt", import.meta.url);
 const additionsPath = new URL("../CubeAdditions.txt", import.meta.url);
-const additionsOffset = 598;  // an added card's number: this plus its line
+const additionsOffset = 598;
 const catalogPath = new URL("../card-game/cards.sql", import.meta.url);
 const cubeCardsPath = new URL("../card-game/cube_cards.sql", import.meta.url);
 const registryPath = new URL("../card-game/cube_catalog.sql", import.meta.url);
@@ -103,7 +103,6 @@ function auditCard(entry) {
   const faces = record.card_faces?.length ? record.card_faces : [record];
   const tags = detectMechanics(record, faces);
   const hasFixture = catalogNames.has(key) || catalogNames.has(nameKey(record.name));
-  // A split or modal card, "A // B", is A in cube_cards.sql.
   const implemented = implementedNames.has(key) || implementedNames.has(nameKey(record.name)) ||
     implementedNames.has(nameKey(faces[0].name));
   return {

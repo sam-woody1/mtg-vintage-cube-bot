@@ -1,5 +1,3 @@
-# Stage 3 part 5: combat damage triggers, discard and graveyard-exile costs, amounts from objects.
-
 === combat damage trigger never raised
 @ damage.cpp
 <<<
@@ -28,7 +26,6 @@ engine_detail::game_event event{trigger_event::deals_combat_damage, source->id, 
 
 >>>
 
-
 === discard count unchecked
 @ abilities.cpp
 <<<
@@ -49,13 +46,11 @@ engine_detail::game_event event{trigger_event::deals_combat_damage, source->id, 
             return false;
 >>>
 
-
 === discard cost not paid
 @ abilities.cpp
 <<<
     for (int id : payment.choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});
 >>>
-
 
 === discard cost isn't a discard
 @ abilities.cpp
@@ -69,7 +64,6 @@ engine_detail::game_event event{trigger_event::deals_combat_damage, source->id, 
 <<<
     for (int id : payment.choice.exile_ids) moves.push_back({id, {zone::exile}});
 >>>
-
 
 === exile cost goes to the hand
 @ abilities.cpp
@@ -109,7 +103,6 @@ engine_detail::game_event event{trigger_event::deals_combat_damage, source->id, 
                 progress.moved_mana_value += it->source->cost.mana_value();
 >>>
                 progress.moved_mana_value = it->source->cost.mana_value();
-
 
 === moved value reads the target
 @ resolution.cpp

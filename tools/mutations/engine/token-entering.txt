@@ -1,7 +1,3 @@
-# Tokens meet the entering replacements (rule 614.12): "permanents enter tapped", their own
-# "enters tapped" clauses, and not the nontoken-only exile; the loader refuses a token that would
-# pay life as it enters.
-
 === tokens ignore entering replacements
 @ zones.cpp
 <<<

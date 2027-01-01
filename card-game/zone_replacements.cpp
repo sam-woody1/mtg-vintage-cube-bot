@@ -396,7 +396,6 @@ std::optional<unanswered_choice> prepare(Battle& b, std::size_t index) {
             plan.move.destination.enters_tapped = true;
         }
         auto options = applicable(b, plan, *from);
-        // Becoming a copy comes before the other replacements, which then see the copy (616.1c).
         const auto copy = std::find_if(options.begin(), options.end(), [](const replacement_source& each) {
             return each.rule.kind == zone_replacement_kind::enter_as_copy;
         });
@@ -523,7 +522,6 @@ std::vector<std::string> nameable_cards(const Battle& b, int chooser, const targ
     const auto add_all = [&](const std::vector<card_instance>& cards) {
         for (const auto& each : cards) add(each.source, each.identity.owner);
     };
-    // Without a pool: the cards the chooser knows, so the list says nothing about hidden zones.
     const Player& opponent = b.players[1 - chooser];
     add_all(b.players[chooser].library);
     add_all(b.players[chooser].hand);

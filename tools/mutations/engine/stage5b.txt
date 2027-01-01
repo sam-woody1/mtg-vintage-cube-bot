@@ -100,7 +100,7 @@
 === option life past zero
 @ battle.cpp
 <<<
-    if (option_life > p.life - payment->life) return false;   // rule 119.4
+    if (option_life > p.life - payment->life) return false;
 >>>
 
 === pitched cards stay in hand
@@ -157,9 +157,9 @@
 === amount_kicked ignored
 @ resolution.cpp
 <<<
-    if (instruction.amount_kicked > 0 && entry.kicked) {   // "it deals 4 damage instead"
+    if (instruction.amount_kicked > 0 && entry.kicked) {
 >>>
-    if (false) {   // "it deals 4 damage instead"
+    if (false) {
 
 === kicked condition always true
 @ resolution.cpp

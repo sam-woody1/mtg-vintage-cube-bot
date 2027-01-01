@@ -10,12 +10,6 @@
 #include <string>
 #include <vector>
 
-// Everything one player may know about the game, and nothing else. Build observations for a model or a bot from
-// this, never from Battle, which holds both hands and libraries.
-//
-// It is a copy: it doesn't change when the game does. Object IDs are the ones game actions use. Players are the
-// engine's seats, 0 and 1, as in game actions; `viewer` says which one is looking.
-
 struct visible_card {
     int id = 0;
     int owner = -1;
@@ -101,6 +95,8 @@ struct visible_player {
     std::vector<restricted_mana> restricted{};
     int hand_size = 0, library_size = 0;
     std::vector<visible_hand_card> hand{};
+    std::vector<std::string> previous_hand_names{};
+    int previous_hand_min_remaining = 0;
     std::optional<visible_card> companion{};
     std::vector<visible_library_card> known_library{};
     std::vector<visible_card> graveyard{};

@@ -1,4 +1,3 @@
-# Stage 2 part 6: sacrifice as a cost. "label | SQL" per line.
 tinker no sacrifice | DELETE FROM card_additional_costs WHERE card_id=1122
 tinker sacrifices a creature | UPDATE card_additional_costs SET filter='creature' WHERE card_id=1122
 tinker finds any card | UPDATE card_effects SET search_type=NULL WHERE card_id=1122

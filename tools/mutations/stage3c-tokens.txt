@@ -1,4 +1,3 @@
-# Stage 3 part 3: tokens. "label | SQL" per line.
 clue no sacrifice | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=3001
 clue cheaper | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=3001
 clue draws two | UPDATE card_effects SET amount=2 WHERE card_id=3001

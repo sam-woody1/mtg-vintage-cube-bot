@@ -52,7 +52,7 @@ struct first_question : question {
 };
 struct game_question : question {
     int match = 0, game = 1, wins = 0, losses = 0;
-    std::string opponent;                  // "seat 3", never which agent it is
+    std::string opponent;
     std::vector<card_ref> deck{};
     const player_view* view = nullptr;
     const std::vector<option>* options = nullptr;

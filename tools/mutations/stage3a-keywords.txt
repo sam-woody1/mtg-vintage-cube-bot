@@ -1,4 +1,3 @@
-# Stage 3 part 1: keywords. "label | SQL" per line.
 commando no flash | DELETE FROM card_keywords WHERE card_id=1009 AND keyword='flash'
 commando costs {2} | UPDATE card_activated_abilities SET mana_cost='{2}' WHERE card_id=1009
 commando free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1009

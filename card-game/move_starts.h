@@ -32,5 +32,6 @@ struct move_target { target probe; target chosen; };
 
 namespace engine_detail {
 move_starts starts_of_moves(const Battle& b);
+std::optional<std::vector<int>> first_trigger_modes(const Battle& b, const stack_entry& entry);
 std::vector<move_target> everything_to_target(const Battle& b, int chooser);
 }

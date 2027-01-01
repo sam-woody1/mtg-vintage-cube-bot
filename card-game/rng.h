@@ -6,7 +6,6 @@
 #include <vector>
 
 namespace engine_rng {
-// A uniform integer in [0, bound), by rejection sampling (no modulo bias). bound must be > 0.
 inline std::uint32_t below(std::mt19937& rng, std::uint32_t bound) {
     const std::uint32_t limit = static_cast<std::uint32_t>(0x100000000ULL - (0x100000000ULL % bound));
     for (;;) {

@@ -1,7 +1,3 @@
-# Stage 3 part 4: counter costs, stun, attacking tokens, battle cry, up-to targets.
-# Two equivalent mutants are left out: re-checking an unchosen target, and clearing a stale
-# "its controller" (both need a card with two separate targets).
-
 === non-optional target may be empty
 @ targets.cpp
 <<<
@@ -19,9 +15,8 @@
 === optional target needs a legal target
 @ targets.cpp
 <<<
-        if (spec.optional) return true;   // "up to": none is a legal choice
+        if (spec.optional) return true;
 >>>
-
 
 === choosing no targets fizzles
 @ resolution.cpp
@@ -49,7 +44,6 @@
 <<<
     if (!object.tapped) return false;
 >>>
-
 
 === untap step ignores stun
 @ battle.cpp
@@ -92,7 +86,6 @@
                     if (found->second == 0) object->counters.erase(found);
 >>>
 
-
 === tokens attack outside combat
 @ zones.cpp
 <<<
@@ -106,7 +99,6 @@
         token.tapped = tapped;
 >>>
 
-
 === tokens never attacking
 @ zones.cpp
 <<<
@@ -117,16 +109,14 @@
 === battle cry pumps itself
 @ effects.cpp
 <<<
-                    if (e.filter.another && field[i].id == chosen.permanent_id) continue;   // "each other"
+                    if (e.filter.another && field[i].id == chosen.permanent_id) continue;
 >>>
-
 
 === attacking filter ignored
 @ targets.cpp
 <<<
     if (alternative.attacking && subject.attacking != alternative.attacking) return false;
 >>>
-
 
 === its controller = you
 @ resolution.cpp
@@ -161,7 +151,6 @@
 <<<
                 change_control(b, entry.source_object_id, 1 - entry.controller);
 >>>
-
 
 === no creates_tokens event
 @ zones.cpp

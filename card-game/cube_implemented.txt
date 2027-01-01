@@ -1,8 +1,3 @@
-# Cube cards whose every rule is supported by the engine and covered by a behaviour test
-# in tests/cube_card_tests.cpp. One Scryfall name per line. tools/scryfall-cube.mjs generates
-# their printed data into cube_cards.sql; their abilities are in cube_abilities.sql.
-
-# Stage 0: cards the engine already supported
 Flametongue Kavu
 Ancestral Recall
 Counterspell
@@ -25,7 +20,6 @@ Mind Stone
 Baleful Strix
 Vindicate
 
-# Stage 1: mana abilities, life costs, activation conditions, enters-tapped rules
 Tundra
 Underground Sea
 Badlands
@@ -99,7 +93,6 @@ Windswept Heath
 Wooded Foothills
 Dark Ritual
 
-# Stage 1, part 2: hybrid/Phyrexian/X costs, cycling, restricted and variable mana, legend rule
 Dismember
 Sunken Ruins
 Manamorphose
@@ -126,7 +119,6 @@ Gleemox
 Lion's Eye Diamond
 Chromatic Star
 
-# Stage 2: target filters
 Strip Mine
 Wasteland
 Cut Down
@@ -137,7 +129,6 @@ Haywire Mite
 Auriok Salvagers
 Firebolt
 
-# Stage 2: library search
 Demonic Tutor
 Vampiric Tutor
 Imperial Seal
@@ -149,7 +140,6 @@ Trinket Mage
 Environmental Scientist
 Lórien Revealed
 
-# Stage 2: library looks
 Meticulous Archive
 Undercity Sewers
 Raucous Theater
@@ -165,7 +155,6 @@ Ponder
 Stock Up
 Sensei's Divining Top
 
-# Stage 2: hands and discards
 Gitaxian Probe
 Duress
 Inquisition of Kozilek
@@ -312,7 +301,6 @@ Teferi, Hero of Dominaria
 Torsten, Founder of Benalia
 Castle Doom
 
-# Stage 7 part 1 (batch c)
 Spectacular Spider-Man
 Krang, Utrom Warlord
 Sedgemoor Witch
@@ -320,7 +308,6 @@ Witherbloom Apprentice
 Eagles of the North
 Oliphaunt
 
-# Stage 7 part 2 (lane A)
 Fatal Push
 Doctor Doom
 Carnage Interpreter
@@ -331,7 +318,6 @@ Formidable Speaker
 Sewer-veillance Cam
 Leatherhead, Swamp Stalker
 Arwen, Mortal Queen
-# Stage 7 part 2 (lane B)
 Brainstorm
 Dig Through Time
 Bitter Triumph
@@ -341,7 +327,6 @@ Corpse Dance
 Malevolent Rumble
 Consult the Star Charts
 Brightglass Gearhulk
-# Stage 7 part 2 (lane C)
 Prismatic Ending
 Together as One
 Pentad Prism
@@ -350,13 +335,11 @@ Get Lost
 Sentinel of the Nameless City
 Suplex
 Mawloc
-# Stage 7 part 2 (lane D)
 Crucible of Worlds
 Icetill Explorer
 Narset, Parter of Veils
 Teferi, Time Raveler
 Leovold, Emissary of Trest
-# Stage 7 part 3 (lane E)
 Celestial Colonnade
 Restless Vinestalk
 Creeping Tar Pit
@@ -366,19 +349,16 @@ Figure of Destiny
 Figure of Fable
 Portal to Phyrexia
 Tishana's Tidebinder
-# Stage 7 part 3 (lane F)
 Troll of Khazad-dûm
 Questing Beast
 Gut, True Soul Zealot
 Adeline, Resplendent Cathar
 Coveted Jewel
-# Stage 7 part 3 (lane G)
 Ragavan, Nimble Pilferer
 Laelia, the Blade Reforged
 Elite Spellbinder
 Practiced Scrollsmith
 Tersa Lightshatter
-# Stage 7 part 3 (lane H)
 Fury
 Pyrokinesis
 Fire Covenant
@@ -387,7 +367,6 @@ Tendrils of Agony
 Chain of Smog
 Lose Focus
 Chain Lightning
-# Stage 7 part 4 (lane L)
 Cosmogrand Zenith
 Cori-Steel Cutter
 Thor, God of Thunder
@@ -400,7 +379,6 @@ Elspeth, Storm Slayer
 Sage of the Skies
 Liliana of the Veil
 Stormchaser's Talent
-# Stage 7 part 4 (lane I)
 Palace Jailer
 Emberwilde Captain
 Okoye, Mighty and Adored
@@ -410,7 +388,6 @@ Skyclave Apparition
 Leyline Binding
 Displacer Kitten
 Phelia, Exuberant Shepherd
-# Stage 7 part 4 (lane K)
 Uro, Titan of Nature's Wrath
 Phlage, Titan of Fire's Fury
 Woodfall Primus
@@ -419,7 +396,6 @@ Blightsteel Colossus
 Emrakul, the Aeons Torn
 Seasoned Pyromancer
 Yawgmoth's Will
-# Stage 7 part 4 (lane J)
 Manifold Key
 City of Traitors
 Mana Crypt
@@ -433,21 +409,17 @@ Loot, the Pathfinder
 Chrome Mox
 Mox Diamond
 Candelabra of Tawnos
-# Stage 7 part 5 (lane O): channel lands, Lhurgoyfs and voting.
 Boseiju, Who Endures
 Otawara, Soaring City
 Barrowgoyf
 Pyrogoyf
 Council's Judgment
-# Stage 7 part 5 (lane M)
 Animate Dead
 Necromancy
 Glimmer Lens
-# Stage 7 part 5 (lane N)
 Territorial Kavu
 Fable of the Mirror-Breaker
 The Legend of Roku
-# Stage 7 part 6 (lane P)
 Oko, Thief of Crowns
 Tezzeret, Cruel Captain
 Ugin, Eye of the Storms
@@ -466,7 +438,6 @@ Subtlety
 Flash
 Atraxa, Grand Unifier
 
-# Stage 7 part 6 (lane R): Equipment and attachments
 Nettlecyst
 Kaldra Compleat
 Sword of the Meek
@@ -478,7 +449,6 @@ Esika's Chariot
 The Fantasticar
 Urza's Saga
 
-# Stage 7 part 6 (lane S): copy effects and token makers
 Phyrexian Metamorph
 Superior Spider-Man
 Shifting Woodland
@@ -487,7 +457,6 @@ Saheeli, Sublime Artificer
 Vaultborn Tyrant
 Ultron, Artificial Malevolence
 
-# Stage 7 part 6 (lane T): creatures with counters, triggers and small statics
 The Wondrous Wasp
 Headliner Scarlett
 Sowing Mycospawn
@@ -539,7 +508,6 @@ Occult Epiphany
 Urza, Lord High Artificer
 Moonshadow
 
-# Stage 7 part 6, lane X: one-off pieces
 Impractical Joke
 Chaos Defiler
 Mutagen Man, Living Ooze
@@ -553,7 +521,6 @@ Ursine Monstrosity
 The Mind Stone
 Rain of Filth
 
-# Stage 7 part 6, lane Y: rules-heavy cards
 Oath of Druids
 Goblin Welder
 Doomsday

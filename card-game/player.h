@@ -122,6 +122,10 @@ struct Player {
     std::vector<card_instance> graveyard;
     std::optional<card_instance> companion{};
     std::vector<int> hand_seen_by_opponent{};
+    struct hand_memory {
+        std::vector<std::string> names{};
+        int min_remaining = 0;
+    } previous_hand_seen_by_opponent{};
     std::vector<int> library_seen_by[2]{};
     int times_shuffled = 0;
     bool sorceries_as_flash = false;

@@ -67,6 +67,7 @@ public:
     bool finished() const;
     const game_action& action() const;
     const std::vector<move_option>& options() const;
+    const std::vector<move_option>& selected() const;
     void choose(std::size_t option);
 
 private:
@@ -74,10 +75,6 @@ private:
     struct state;
     std::unique_ptr<state> state_;
 };
-
-namespace engine_detail {
-std::optional<std::vector<game_action>> every_built_move(const Battle& b, bool mana_while_paying, std::size_t limit);
-}
 
 std::string move_option_text(const move_option& option, const std::function<std::string(int)>& name,
                              const std::function<std::string(const game_action&)>& whole);

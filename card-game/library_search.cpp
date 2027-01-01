@@ -171,8 +171,6 @@ bool choose_library_card(Battle& b, int player, int request_id, std::optional<in
             return finish_multiple(b, player);
         }
         if (request->spec.destination == search_destination::library_top) {
-            // Shuffle, then put the chosen card on top. It never leaves the library, but the shuffle
-            // deals out the object IDs again, so it is found by its physical card.
             const int card = object.identity.id;
             engine_detail::shuffle_library(b, player);
             auto& library = b.players[player].library;

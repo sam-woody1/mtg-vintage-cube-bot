@@ -1,5 +1,3 @@
-# Stage 4 part 1: linked exile, scheduled delayed triggers, looking at cards.
-
 === leaving never returns linked cards
 @ zones.cpp
 <<<

@@ -1,11 +1,9 @@
-# Stage 7 part 3 (lane F): combat restrictions and attack triggers.
-
 === player_attacks raised with no attackers
 @ combat.cpp
 <<<
-    if (!attacker_indexes.empty())   // "whenever you attack": once for the combat (rule 508.3d)
+    if (!attacker_indexes.empty())
 >>>
-    if (true)   // "whenever you attack": once for the combat (rule 508.3d)
+    if (true)
 
 === player_attacks never raised
 @ combat.cpp
@@ -185,7 +183,7 @@ if (matches_filter(active.ability->object_filter, projected_subject(other),
     apply_local_stats(board, stat_operation::set, continuous_operation::set_stats);
     apply_layer(effects, layer::base_stats, board);
     apply_local_stats(board, stat_operation::adjust, continuous_operation::adjust_stats);
-    for (auto& item : board) {   // +1/+1 and -1/-1 counters (rule 613.4c)
+    for (auto& item : board) {
         const int net = item.object->counter_count("+1/+1") - item.object->counter_count("-1/-1");
         item.power += net;
         item.toughness += net;
@@ -195,7 +193,7 @@ if (matches_filter(active.ability->object_filter, projected_subject(other),
     apply_local_stats(board, stat_operation::set, continuous_operation::set_stats);
     apply_layer(effects, layer::base_stats, board);
     apply_local_stats(board, stat_operation::adjust, continuous_operation::adjust_stats);
-    for (auto& item : board) {   // +1/+1 and -1/-1 counters (rule 613.4c)
+    for (auto& item : board) {
         const int net = item.object->counter_count("+1/+1") - item.object->counter_count("-1/-1");
         item.power += net;
         item.toughness += net;
@@ -324,9 +322,6 @@ if (matches_filter(active.ability->object_filter, projected_subject(other),
 <<<
     if (ability.effect == static_effect::min_blockers && ability.amount < 2) fail("min_blockers needs 2 or more");
 >>>
-
-# (Equivalent, removed: dropping "object_filter is required" from the supplied() check; a missing
-# object_filter is still refused when the empty text fails to parse as a filter.)
 
 === loader: player_attacks filter accepted
 @ cards.cpp

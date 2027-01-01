@@ -12,7 +12,6 @@ export function renderCubeCatalog(cards) {
       .map(value => typeof value === "number" ? value : literal(value)).join(", ")
   ).map(columns => "    (" + columns + ")").join(",\n");
   return `-- Generated from CubeList.txt and CubeAdditions.txt (numbered from 601) by tools/audit-cube.mjs --write-catalog.
--- Reference rows are linked to gameplay definitions by a separate SQL view.
 BEGIN TRANSACTION;
 DROP VIEW IF EXISTS cube_catalog;
 DROP TABLE IF EXISTS cube_cards;
@@ -34,7 +33,6 @@ LEFT JOIN cards AS list_card ON list_card.name = cube_cards.list_name
     AND list_card.id NOT IN (SELECT face_card_id FROM card_faces)
 LEFT JOIN cards AS canonical_card ON canonical_card.name = cube_cards.canonical_name
     AND canonical_card.id NOT IN (SELECT face_card_id FROM card_faces)
--- Some cards are listed by both faces' names ("Life // Death"); the gameplay card has the first one's.
 LEFT JOIN (SELECT left_half.id, left_half.name || ' // ' || right_half.name AS name
            FROM card_faces JOIN cards AS left_half ON left_half.id = card_faces.card_id
            JOIN cards AS right_half ON right_half.id = card_faces.face_card_id)

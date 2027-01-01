@@ -1,5 +1,3 @@
-# Stage 4 part 3: mass effects, wheels, extra turns, delayed amounts, face-down exile.
-
 === no filter matches nothing
 @ effects.cpp
 <<<

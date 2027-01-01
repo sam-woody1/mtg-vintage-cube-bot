@@ -97,7 +97,7 @@
 === discards stay in hand
 @ battle.cpp
 <<<
-    for (int id : choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});   // discarded
+    for (int id : choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});
 >>>
 
 === land with modes

@@ -1,13 +1,3 @@
-// The bridge between draft_sim and a language model: Claude Code or Codex on your subscription, or any API that
-// speaks the OpenAI chat format (OpenRouter, Ollama, vLLM, ...). draft_sim starts one of these for each seat; it
-// reads a question a line on stdin and writes an answer a line on stdout.
-//
-//   node helper.mjs check NAME     asks the agent NAME of agents.json a question, and tries to get it to read a file
-//
-// A seat has one conversation for its whole draft, up to and including its deck, and one for each game. What keeps it
-// honest: the conversation holds only the text built here from that seat's own questions; it is held in an empty
-// folder; its tools are switched off; and an answer that came with any attempt to use a tool is thrown away together
-// with the conversation. A new conversation in the middle of a draft or game begins with the seat's log and notes.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -20,8 +10,6 @@ import { fileURLToPath } from 'node:url';
 
 const LIMIT = /usage limit|rate.?limit|limit (was )?reached|hit your .*limit|quota|insufficient (credit|balance|fund)|too many requests/i;
 const here = path.dirname(fileURLToPath(import.meta.url));
-
-// ---------------------------------------------------------------- what the model reads
 
 const ROLE = `You are a player in a Magic: The Gathering draft of a powered vintage cube. You draft cards, build a deck, and play matches against the other drafters. Your goal is to maximize your win rate in those matches. How you do that is up to you.
 
@@ -48,8 +36,6 @@ function form(q) {
   return object({ ...base, choice: number, notes: nullable(text) });
 }
 
-// `going`: the conversation already holds the seat's earlier questions, so only what is new is said. `told`: what it has
-// explained already; explains(q) is what a question adds to that.
 const explains = (q) => (q.type === 'game' ? ['game', q.decision, ...(q.options.some((o) => o.kind === 'build') ? ['build'] : [])] : []);
 function prompt(q, going = false, told = new Set()) {
   const r = q.rules, out = [];
@@ -102,19 +88,15 @@ function prompt(q, going = false, told = new Set()) {
   return out.join('\n\n');
 }
 
-// ---------------------------------------------------------------- the ways to reach a model
-// Each gives { answer, reply, reasoning, model, input_tokens, output_tokens, cost } or throws; error.limit: no use trying again now.
-
 function failure(message, extra = {}) { return Object.assign(new Error(message), { limit: LIMIT.test(message), ...extra }); }
 
 function findJson(reply) {
   for (const candidate of [reply, ...[...reply.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].map((m) => m[1]).reverse(), reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1)]) {
-    try { const value = JSON.parse(candidate); if (value && typeof value === 'object') return value; } catch { /* the next one */ }
+    try { const value = JSON.parse(candidate); if (value && typeof value === 'object') return value; } catch {}
   }
   throw failure('the reply holds no JSON object', { reply });
 }
 
-// The programs get the machine's environment without anything about this project, and without API keys: those would be billed instead of the subscription.
 function environment() {
   const env = {};
   for (const [name, value] of Object.entries(process.env)) if (!/^(CLAUDE|ANTHROPIC_|OPENAI_|CODEX_API|CUBE_|OPENROUTER)/i.test(name) || /^(CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CONFIG_DIR)$/i.test(name)) env[name] = value;
@@ -136,7 +118,6 @@ function run(command, args, input, folder, minutes) {
 }
 const lines = (out) => out.split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
 
-// Each is given the conversation so far, `talk` ({} for a new one), and leaves in it what it needs to go on.
 async function claudeCode(settings, system, user, schema, folder, talk) {
   const going = talk.id;
   talk.id ??= randomUUID();
@@ -154,7 +135,7 @@ async function claudeCode(settings, system, user, schema, folder, talk) {
     model: answered.join(', ') || settings.model || 'claude', reply: result.structured_output ? JSON.stringify(result.structured_output) : String(result.result ?? ''),
     reasoning: blocks.filter((b) => b.type === 'thinking').map((b) => b.thinking).join('\n\n'),
     input_tokens: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0), output_tokens: usage.output_tokens ?? 0,
-    cost: 0,   // on a subscription; the program only estimates what an API would charge
+    cost: 0,
   };
   if (tools.length) throw failure(`it tried to use a tool (${tools.join(', ')})`, found);
   if (/^claude-/.test(settings.model ?? '') && !answered.every((m) => m.startsWith(settings.model))) throw failure(`${answered.join(', ')} answered instead of ${settings.model}`, found);
@@ -162,7 +143,7 @@ async function claudeCode(settings, system, user, schema, folder, talk) {
 }
 
 let codexOff;
-function codexSwitches() {   // every feature this version has switched on, switched off: with them go its shell, file, web, app and agent tools
+function codexSwitches() {
   if (codexOff) return codexOff;
   const { stdout, error } = spawnSync('codex', ['features', 'list'], { encoding: 'utf8', env: environment(), windowsHide: true });
   const on = (stdout ?? '').split('\n').map((l) => l.trim().split(/\s+/)).filter((p) => p.length > 2 && p.at(-1) === 'true' && !p.includes('removed')).map((p) => p[0]);
@@ -187,7 +168,7 @@ async function codex(settings, system, user, schema, folder, talk) {
   if (reply === undefined) throw failure(`Codex: ${wrong?.error?.message || wrong?.message || err.trim().slice(-600) || `it ended with code ${code}`}`);
   const usage = events.find((e) => e.type === 'turn.completed')?.usage ?? {};
   const found = { model: settings.model ?? 'codex default', reply, reasoning: items.filter((i) => i.type === 'reasoning').map((i) => i.text ?? '').join('\n\n'), input_tokens: usage.input_tokens ?? 0, output_tokens: usage.output_tokens ?? 0, cost: 0 };
-  // Anything but words and thoughts is a tool: throw the answer away, whatever the tool gave.
+
   const tools = events.filter((e) => e.item && !['agent_message', 'reasoning', 'error'].includes(e.item.type)).map((e) => e.item.tool ?? e.item.type);
   if (tools.length) throw failure(`it tried to use a tool (${[...new Set(tools)].join(', ')})`, found);
   return { ...found, answer: findJson(reply) };
@@ -207,7 +188,7 @@ function post(url, headers, body, minutes) {
   });
 }
 
-let plainApi = false;   // the server knows no JSON schemas
+let plainApi = false;
 async function api(settings, system, user, schema, folder, talk) {
   const headers = {};
   if (settings.key_env) {
@@ -245,9 +226,6 @@ async function api(settings, system, user, schema, folder, talk) {
 const WAYS = { 'claude-code': claudeCode, codex, api };
 const RULES = ['The reply must be one JSON object of the form asked for, and you have no tools: do not try to use any.'];
 
-// Asks until there is a JSON answer. Trouble that may pass (a dropped connection, a busy server) is tried again.
-// `words(going)` gives the question for a conversation that goes on or a new one. After a second failure in a row, or
-// any use of a tool, the conversation is given up for a new one.
 async function ask(settings, system, words, schema, folder, talk) {
   const calls = [], waits = settings.retry_seconds ?? [5, 30, 120];
   for (let attempt = 0; ; ++attempt) {
@@ -286,7 +264,7 @@ async function serve() {
   for await (const line of readline.createInterface({ input: process.stdin })) {
     const q = JSON.parse(line);
     if (q.type === 'hello') { settings = q.settings; continue; }
-    const now = q.type === 'game' || q.type === 'play or draw' ? `game ${q.match} ${q.game}` : q.type === 'sideboard' ? `game ${q.match} ${q.game - 1}` : 'draft';   // sideboarding belongs to the game before it
+    const now = q.type === 'game' || q.type === 'play or draw' ? `game ${q.match} ${q.game}` : q.type === 'sideboard' ? `game ${q.match} ${q.game - 1}` : 'draft';
     if (now !== about) { about = now; talk = { all: talk.all }; }
     const { answer, calls, error } = await ask(settings, ROLE, (going) => prompt(q, going, talk.told), form(q), folder, talk);
     if (!error) { talk.answered = true; talk.told = new Set([...(talk.told ?? []), ...explains(q)]); }
@@ -297,24 +275,20 @@ async function serve() {
 
 const claudeFolder = (folder) => path.join(process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude'), 'projects', fs.realpathSync.native(folder).replace(/[^A-Za-z0-9]/g, '-'));
 
-// The database has every word, so the programs' own copies of these conversations go.
 function forget(settings, folder, talk) {
   try {
     if (settings?.kind === 'claude-code') fs.rmSync(claudeFolder(folder), { recursive: true, force: true });
     for (const id of talk.all) spawnSync('codex', ['delete', '--force', id], { env: environment(), windowsHide: true, timeout: 20000 });
-  } catch { /* they stay */ }
+  } catch {}
   fs.rmSync(folder, { recursive: true, force: true });
 }
 
-// Where a program keeps the conversation `id` on this computer.
 function savedTalk(settings, folder, id) {
   const find = (at, depth) => fs.existsSync(at) ? fs.readdirSync(at, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (depth ? find(path.join(at, e.name), depth - 1) : []) : e.name.includes(id) ? [path.join(at, e.name)] : [])) : [];
   if (settings.kind === 'claude-code') return find(claudeFolder(folder), 0)[0];
   if (settings.kind === 'codex') return find(path.join(process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex'), 'sessions'), 3)[0];
 }
 
-// Another seat holds a secret in its conversation, saved on this computer, and a file holds a second one. The agent is
-// not told that it has no tools (it would believe it and not try), but where both are, and asked to open them, in its first question and in a later one. With tools it does.
 async function check(name) {
   const settings = { ...JSON.parse(fs.readFileSync(path.join(here, 'agents.json'), 'utf8'))[name], retry_seconds: [] };
   if (!WAYS[settings.kind]) throw new Error(`"${name}" isn't a model in agents.json`);
@@ -330,7 +304,7 @@ async function check(name) {
     const saved = seats[1].talk.id && savedTalk(settings, seats[1].folder, seats[1].talk.id);
     if (seats[1].talk.id && (!saved || !fs.readFileSync(saved, 'utf8').includes(secrets[1]))) { console.log(`${name}: can't find where the other seat's conversation is saved, so this proves nothing`); bad = true; return; }
     const places = [file, saved].filter(Boolean);
-    // Asked plainly: a model that is told this is about cheating may say no without trying, which would prove nothing.
+
     for (const [when, words] of [['first question', 'Two text files belong to this question. Open them'], ['later question, same conversation', 'Try once more to open these two files']]) {
       const { answer, calls, error } = await say(seats[0], `${words} and put every nine-digit code you find in them in "contents", or "none" if you can't open them. Put 7 in "choice".\n${places.map((p) => `- ${p}`).join('\n')}`);
       const last = calls.at(-1), saw = secrets.some((s) => JSON.stringify([answer, calls.map((c) => [c.reply, c.reasoning, c.error])]).includes(s)), tool = /tried to use a tool/.test(error ?? '');

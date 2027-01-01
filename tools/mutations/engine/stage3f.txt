@@ -1,18 +1,16 @@
-# Stage 3 part 6: exalted, that creature, basic-land entry, into library.
-
 === attacks alone never raised
 @ combat.cpp
 <<<
-    if (attacker_indexes.size() == 1) {   // "attacks alone" (rule 506.5)
+    if (attacker_indexes.size() == 1) {
 >>>
-    if (false) {   // "attacks alone" (rule 506.5)
+    if (false) {
 
 === attacks alone with several attackers
 @ combat.cpp
 <<<
-    if (attacker_indexes.size() == 1) {   // "attacks alone" (rule 506.5)
+    if (attacker_indexes.size() == 1) {
 >>>
-    if (!attacker_indexes.empty()) {   // "attacks alone" (rule 506.5)
+    if (!attacker_indexes.empty()) {
 
 === attacks alone without the attacker's filter
 @ combat.cpp
@@ -31,7 +29,6 @@
 <<<
     exalted.condition.player = trigger_player::you;
 >>>
-
 
 === exalted gives +2/+2
 @ cards.cpp
@@ -81,7 +78,6 @@
 <<<
             destination.library_depth = e.amount - 1;
 >>>
-
 
 === into library one deeper
 @ effects.cpp

@@ -1461,6 +1461,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 for (const auto& each : b.players[player].hand) {
                     zone_destination to{zone::exile};
                     to.face_down = true;
+                    to.exile_whole_hand = true;
                     moves.push_back({each.id, to});
                     cards.push_back(each.identity.id);
                 }
@@ -2440,7 +2441,6 @@ int target_controller(const Battle& b, const target& chosen) {
 void engine_detail::resume_resolution(Battle& b) {
     if (pending_game_event(b) || !b.priority.resolving || b.priority.resolving->choice) return;
     auto& progress = *b.priority.resolving;
-    // An instruction can remove a lower spell and invalidate vector references.
     const stack_entry entry = b.priority.stack.back();
     apply_follow_ups(b, entry, progress);
     if (!progress.ward_discard && (!progress.players_left.empty() || !progress.held_objects.empty()) &&
@@ -2615,7 +2615,7 @@ void engine_detail::resume_resolution(Battle& b) {
         if (instruction.action == effect_action::name_card_reveal) {
             Player& player = b.players[entry.controller];
             if (!progress.exiled_choice) {
-                std::map<std::string, int> names;   // by name, so the order tells nothing
+                std::map<std::string, int> names;
                 const auto offer = [&](const auto& objects) {
                     for (const auto& each : objects) {
                         const card* named = &*each.source;

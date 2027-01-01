@@ -23,8 +23,6 @@ struct game_decision {
 
 struct keep_action {};
 struct mulligan_action {};
-// Game actions name cards by object ID, never by position, so a recorded action means the same
-// thing however a zone is ordered. Targets name permanents with target::permanent_id.
 struct bottom_action { std::vector<int> object_ids; };
 struct turn_up_action { int object_id; std::optional<mana_pool> allocation = std::nullopt; cost_choice choice{}; };
 struct begin_action { int object_id; int exile_id; };
@@ -111,6 +109,7 @@ struct game_setup {
     unsigned seed = 0;
     int starting_player = 0;
     companion_choices companions{};
+    bool always_order_graveyard = false;
 };
 
 game_decision current_decision(const Battle& b);

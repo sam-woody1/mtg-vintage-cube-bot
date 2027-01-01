@@ -95,7 +95,7 @@ int draws_allowed_per_turn
 === graveyard land never playable
 @ battle.cpp
 <<<
-    if (object.source->has_type(card_type::land)) {   // "You may play lands from your graveyard"
+    if (object.source->has_type(card_type::land)) {
 >>>
     if (false) {
 

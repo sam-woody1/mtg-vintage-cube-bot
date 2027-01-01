@@ -121,6 +121,27 @@ void test_exile_and_return_moves(const std::vector<card>& deck, const std::vecto
     CHECK(b.players[0].battlefield.front().identity.id == original.identity.id);
 }
 
+void test_order_before_reanimation_is_known(const std::vector<card>& deck, const std::vector<card>& all) {
+    for (const auto* hidden : {"Swamp", "Shallow Grave"}) {
+        game_fixture f(deck, all);
+        f.b.always_order_graveyard = true;
+        put_in_hand(f.b, 1, f.get(hidden));
+        const int bear = f.field(0, "Grizzly Bear");
+        const int elves = f.field(0, "Llanowar Elves");
+        engine_detail::move_cards_simultaneously(f.b, {{bear, {zone::graveyard}}, {elves, {zone::graveyard}}});
+        const auto choice = event_choice_for(f.b, 0);
+        CHECK(choice && choice->kind == event_choice_kind::graveyard_order && choice->options.size() == 3);
+        CHECK(!event_choice_for(f.b, 1));
+        if (!choice || choice->options.size() != 3) return;
+        const int top = choice->options[1].source_id;
+        CHECK(apply_game_action(f.b, {0, game_event_action{choice->id, 1}}));
+        CHECK(f.b.players[0].graveyard.back().id == top);
+        const std::string name = f.b.players[0].graveyard.back().source->card_name;
+        CHECK(f.cast("Shallow Grave", pool_of(0, 0, 1, 0, 0, 1)));
+        CHECK(f.first(0, name) > 0);
+    }
+}
+
 void test_target_during_resolution(const std::vector<card>& deck) {
     Battle b = started_battle(deck);
     advance_to(b, turn_step::main1);
@@ -146,5 +167,6 @@ void run_zone_tests(const std::vector<card>& deck, const std::vector<card>& all)
     test_control_and_owner(deck, all);
     test_library_and_terminal_zones(deck);
     test_exile_and_return_moves(deck, all);
+    test_order_before_reanimation_is_known(deck, all);
     test_target_during_resolution(deck);
 }

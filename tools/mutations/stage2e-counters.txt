@@ -1,4 +1,3 @@
-# Stage 2 part 5: counterspell variants and bounce. "label | SQL" per line.
 pierce any spell | UPDATE card_effects SET target_filter=NULL WHERE card_id=1097
 pierce tax 1 | UPDATE card_effects SET unless_pays='{1}' WHERE card_id=1097
 pierce tax 3 | UPDATE card_effects SET unless_pays='{3}' WHERE card_id=1097

@@ -341,9 +341,6 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
         engine_detail::grant_priority(b, player);
         return true;
     }
-    // Mana is made before the spell it is for is cast, where the rules let it be made during the cast
-    // (605.3a). So whatever triggered waits, as it would then, until that spell is on the stack or the
-    // player passes (pass_priority, grant_priority): it never blocks a sorcery-speed spell.
     if (moved || ability->life > 0 || ability->self_damage > 0) check_state_based_actions(b);
     if (engine_detail::pending_game_event(b)) engine_detail::grant_priority(b, player);
     return true;

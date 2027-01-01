@@ -61,6 +61,7 @@ struct zone_destination {
     int enchants_card = 0;
     std::vector<continuous_change> as_enters{};
     std::shared_ptr<const engine_detail::permanent_spell> spell{};
+    bool exile_whole_hand = false;
 };
 
 struct zone_move {

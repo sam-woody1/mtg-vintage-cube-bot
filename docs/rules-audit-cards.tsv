@@ -203,7 +203,7 @@ cube line	card	status	evidence
 203	Ivora, Insatiable Heir	FIXED	all clauses compared with rows; Blood token use, counter per card (c2_c,c2_g). BUG c2-2; tests: cube_stage3e_tests.cpp stage3_combat_tests.cpp
 204	Magda, Brazen Outlaw	OK	all clauses compared with rows; own tap makes a Treasure (c2_g); search and +1/+0 by rows+test; tests: cube_stage8b_tests.cpp
 205	Ravenous Robots	OK	all clauses compared with rows; Robot 1/1 per artifact spell, haste only for tokens then there (c2_g); tests: cube_stage3c_tests.cpp
-206	"Name Sticker" Goblin	OK	all clauses compared with rows; roll 4-6 red, hand yes, graveyard no (c2_g); no existing test; tests: none
+206	"Name Sticker" Goblin	OK	Grants 4-6 red mana on entry from hand but none from the graveyard (c2_g). The tenth copy gets no roll (cube_stage8b_tests.cpp, test_name_sticker_goblin).
 207	Broadside Bombardiers	FIXED	all clauses compared with rows; attack needed, once a turn, 2+MV (c2_i). BUG c2-11; tests: cube_stage7w_tests.cpp
 208	Death-Greeter's Champion	OK	all clauses compared with rows; dash, backup grants double strike only (c2_f); tests: cube_stage7w_tests.cpp
 209	Goblin Rabblemaster	OK	all clauses compared with rows; token 1/1 red haste must attack, +1/+0 each (c2_g); tests: cube_stage5a_tests.cpp

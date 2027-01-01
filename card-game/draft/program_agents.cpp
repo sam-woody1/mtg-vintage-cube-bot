@@ -37,7 +37,7 @@ class child {
 public:
     explicit child(const std::vector<std::string>& command) {
 #ifdef _WIN32
-        static std::mutex starting;   // so that no other child inherits these pipes
+        static std::mutex starting;
         std::lock_guard<std::mutex> lock(starting);
         SECURITY_ATTRIBUTES inherit{sizeof inherit, nullptr, TRUE};
         HANDLE in_read = nullptr, out_write = nullptr;

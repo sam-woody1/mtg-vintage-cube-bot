@@ -112,9 +112,6 @@ struct loop_ban;
 struct Battle {
     Player players [2];
 
-    // The rules let a player make mana during a cast, after its total cost is fixed (rules 601.2f-g); here it is made
-    // before. So that a Treasure sacrificed for an affinity spell still counts, this is the game as it was before the
-    // first permanent sacrificed for mana since the player last did anything else (locked_battle).
     std::shared_ptr<const Battle> before_mana{};
     int before_mana_player = -1;
     int paying_player = -1;
@@ -128,6 +125,7 @@ struct Battle {
     std::shared_ptr<const std::vector<std::string>> barred_results{};
     std::vector<graveyard_order_request> graveyard_orders{};
     int next_graveyard_order_id = 1;
+    bool always_order_graveyard = false;
 
     int active_player = 0;
     int turn_number = 0;
@@ -274,4 +272,3 @@ void finish_resolution_choice(Battle& b);
 void after_zone_moves(Battle& b, zone_move_followup followup);
 bool run_zone_move_followups(Battle& b);
 }
-

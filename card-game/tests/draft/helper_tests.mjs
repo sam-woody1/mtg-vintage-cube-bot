@@ -1,4 +1,3 @@
-// Tests helper.mjs against a pretend API: the message it sends, and what it does when things go wrong.
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import path from 'node:path';
@@ -67,7 +66,6 @@ respond = (r) => stream(r, JSON.stringify({ thoughts: '', main: [0, 2], companio
 a = await ask({ ...common, type: 'deck', key: 'deck', pool: [{ text: 'A' }, { text: 'B' }, { text: 'C' }] });
 check('a deck', JSON.stringify([a.main, a.basics, a.companion]) === '[[0,2],[0,9,8,0,0],1]');
 
-// A draft is one conversation, a game another.
 const words = (i) => requests[i].body.messages.map((m) => m.content);
 const full = JSON.stringify({ options: [{ card: 'Shock', comment: 'cheap' }], explanation: 'blue again', strategy: 'open', choice: 0 });
 const second = { ...logged, key: 'pick:1:3', pick: 3, cards: [{ text: 'Ponder {U}' }, { text: 'Opt {U}' }], pool: [...pick.pool, { name: 'Mana Drain', text: 'Mana Drain {U}{U}' }] };
@@ -78,7 +76,7 @@ check('a draft goes on in one conversation', words(1).length === 4 && words(1)[1
 check('a refused answer is told so', words(2).length === 6 && words(2)[5].includes('the pick must be a number'));
 check('a game is a new conversation', words(3).length === 2 && words(3)[1].includes('9 Island') && words(3)[1].includes('my plan is blue') && !words(3).join().includes('Ponder'));
 check('a game goes on in one conversation', words(4).length === 4 && !words(4)[3].includes('9 Island') && words(5).length === 2);
-// Play or draw opens the game's conversation, and each thing is explained the first time it comes up.
+
 const flip = { ...common, type: 'play or draw', key: 'first:101:1', match: 101, game: 1, wins: 0, losses: 0, opponent: 'seat 6', why: 'you won the coin flip', deck: game.deck };
 const opening = { ...game, key: 'game:101:1:1', decision: 'opening hand' }, turn = { ...game, options: [...game.options, { kind: 'build', text: 'Another move' }] };
 respond = (r) => stream(r, full);
@@ -87,7 +85,6 @@ check('play or draw', many[0].choice === 0 && words(0)[1].includes('you won the 
 check('the game goes on in that conversation', words(1).length === 4 && !words(1)[3].includes('9 Island') && words(1)[3].includes('makes the mana for you') && !words(1)[3].includes('"until"'));
 check('passing ahead and building are explained when they come up, once', words(2)[5].includes('"my_main" passes') && words(2)[5].includes('take the last choice and build it') && !words(2)[5].includes('makes the mana for you') && !words(3)[7].includes('"my_main" passes') && !words(3)[7].includes('build it'));
 
-// Sideboarding goes on in the conversation of the game before it.
 const side = { ...common, type: 'sideboard', key: 'side:101:2', match: 101, game: 2, wins: 0, losses: 1, last: -1, opponent: 'seat 6', events: ['you: life 2 -> 0'], pool: [{ text: 'A' }, { text: 'B' }, { text: 'C' }, { text: 'D' }], main: [0, 2], basics: [0, 9, 8, 0, 0], companion: -1 };
 const swap = (more) => JSON.stringify({ explanation: 'B is better here', in: [1], out: [2], companion: 3, plains: 0, island: 10, swamp: 7, mountain: 0, forest: 0, notes: 'they are red', ...more });
 respond = (r, n) => stream(r, n === 1 ? full : swap(n === 3 ? { in: [0] } : n === 4 ? { in: [], out: [] } : {}));

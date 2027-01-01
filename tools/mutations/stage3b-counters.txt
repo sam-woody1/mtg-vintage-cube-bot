@@ -1,4 +1,3 @@
-# Stage 3 part 2: counters. "label | SQL" per line.
 aspirant opponent's turn too | UPDATE card_triggers SET player='any' WHERE card_id=1013
 aspirant upkeep | UPDATE card_triggers SET step='upkeep' WHERE card_id=1013
 aspirant any creature | UPDATE card_effects SET target_filter=NULL WHERE card_id=1013

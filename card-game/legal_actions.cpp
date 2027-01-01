@@ -1,10 +1,3 @@
-// legal_game_actions: a capped, deterministic list of legal actions for the current decision.
-//
-// Candidates are built from the decision's own view (hand_choice_for, pending_combat_damage, a
-// card's costs and target specs, ...) and each is kept only if is_legal_game_action accepts it, so
-// the rules live in the engine alone. Where the full space is too large (target combinations, X,
-// card subsets, attack and block declarations) the candidates have a fixed order and a number of
-// them, spread evenly over that order, is listed: the caps in legal_action_caps (game_actions.h).
 #include "game_actions.h"
 #include "endless_loops.h"
 #include "move_starts.h"
@@ -327,7 +320,7 @@ struct lister {
     int player;
     std::vector<game_action>& out;
     move_starts* starts = nullptr;
-    mutable std::optional<Battle> trial{};   // a refused action leaves it unchanged, so the next one can use it
+    mutable std::optional<Battle> trial{};
 
     bool probe(action_payload payload) const {
         game_action action{player, std::move(payload)};
@@ -1044,8 +1037,12 @@ struct lister {
         for (std::size_t i = 0; i < pending.size(); ++i) {
             const auto& entry = pending[i];
             if (entry.controller != player || !can_be_placed_now(b, i)) continue;
-            for (const auto& modes : ::mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index),
-                                                    cost_variants, entry.x)) {
+            auto choices = ::mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index), cost_variants, entry.x);
+            if (choices.size() == cost_variants) {
+                const auto first = engine_detail::first_trigger_modes(b, entry);
+                if (first && std::find(choices.begin(), choices.end(), *first) == choices.end()) choices.back() = *first;
+            }
+            for (const auto& modes : choices) {
                 const auto sets = target_choices(b, player, targets_needed(entry.source, entry.event,
                                                                         entry.ability_index, entry.source_object_id,
                                                                         modes, engine_detail::counted_targets(entry)), 0);

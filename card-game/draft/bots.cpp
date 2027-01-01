@@ -161,7 +161,7 @@ private:
     int turn_ = -1;
     std::string game_;
     std::map<std::pair<int, int>, int> uses_;
-    int decisions_ = 0;                         // this turn: after enough of them it declines, so that no loop goes on forever
+    int decisions_ = 0;
     bool tired() const { return decisions_ > 120; }
 
     static double worth(const visible_permanent& p) {

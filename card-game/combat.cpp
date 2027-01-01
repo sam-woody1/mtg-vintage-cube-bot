@@ -48,8 +48,6 @@ bool declare_attackers(Battle& b, const std::vector<int>& attacker_indexes, cons
             return false;
     }
 
-    // Requirements (rule 508.1d): each creature that must attack and can, does. No restriction
-    // here limits how many may attack, so obeying every requirement is always possible.
     for (const int required : required_attackers(b, b.active_player))
         if (std::find(attacker_indexes.begin(), attacker_indexes.end(), required) == attacker_indexes.end())
             return false;

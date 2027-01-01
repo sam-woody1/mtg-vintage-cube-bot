@@ -132,10 +132,14 @@ visible_player show_player(const Battle& b, int player, int viewer) {
         if (player == viewer) result.hand.back().seen_by_opponent = has_id(from.hand_seen_by_opponent, object.id);
         else result.hand.back().id = 0;
     }
-    if (player != viewer)
+    if (player != viewer) {
         std::sort(result.hand.begin(), result.hand.end(), [](const auto& one, const auto& other) {
             return one.name < other.name;
         });
+        const auto& previous = from.previous_hand_seen_by_opponent;
+        result.previous_hand_names = previous.names;
+        result.previous_hand_min_remaining = previous.min_remaining;
+    }
     if (from.companion) result.companion = shown<visible_card>(*from.companion);
     const auto placed = known_library_cards(b, viewer, player);
     for (std::size_t i = 0; i < from.library.size(); ++i) {

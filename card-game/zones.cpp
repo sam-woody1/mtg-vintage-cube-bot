@@ -101,6 +101,28 @@ void forget_hidden_card(Battle& b, int card) {
     }
 }
 
+void update_hand_memory(Player& owner, std::size_t index, const zone_destination& to) {
+    auto& previous = owner.previous_hand_seen_by_opponent;
+    auto& known = owner.hand_seen_by_opponent;
+    const bool hidden = (to.area == zone::library && !to.revealed) || (to.face_down && !to.exile_whole_hand);
+    if (hidden && !known.empty()) {
+        std::vector<std::string> names;
+        for (const auto& each : owner.hand)
+            if (std::find(known.begin(), known.end(), each.id) != known.end())
+                names.push_back(each.source->card_name);
+        if (!names.empty()) {
+            std::sort(names.begin(), names.end());
+            previous.min_remaining = static_cast<int>(names.size());
+            previous.names = std::move(names);
+        }
+        known.clear();
+    }
+    if (owner.hand.size() == 1) previous = {};
+    else if (previous.min_remaining > 0 &&
+             (hidden || to.face_down || std::binary_search(previous.names.begin(), previous.names.end(), owner.hand[index].source->card_name)))
+        --previous.min_remaining;
+}
+
 int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_target> targets = {},
          bool exile_on_leave_stack = false) {
     if (from.area == zone::battlefield) {
@@ -115,6 +137,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
         if (leaving.copied) leaving.source = leaving.uncopied;
         if (leaving.transformed || leaving.manifested || leaving.bestowed || leaving.creature_elsewhere) leaving.source = leaving.whole_card;
     }
+    if (from.area == zone::hand) update_hand_memory(b.players[from.player], from.index, to);
     card_instance object = remove_card(b, from);
     if (from.area == zone::exile) {
         const auto same = [&](int card) { return card == object.identity.id; };
@@ -161,8 +184,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             object.remembered_by[object.identity.owner] = true;
             object.remembered_by[1 - object.identity.owner] = was_known;
         }
-        else if (to.area == zone::library && !to.revealed) known.clear();
-        else if (!was_known)
+        else if (!was_known && !known.empty())
             for (const auto& each : owner.hand) {
                 const auto twin = std::find(known.begin(), known.end(), each.id);
                 if (twin == known.end() || each.source->card_name != object.source->card_name) continue;
@@ -432,7 +454,6 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
             raise_event(b, event);
         }
     }
-    // Arrivals are raised once everything has moved, so objects arriving together see each other.
     std::vector<game_event> arrivals;
     std::vector<int> ids;
     std::vector<int> left_battlefield;
@@ -794,9 +815,6 @@ bool engine_detail::draw_card(Battle& b, int player) {
 void engine_detail::shuffle_library(Battle& b, int player) {
     auto& library = b.players[player].library;
     engine_rng::shuffle(library, b.rng);
-    // Nobody knows which card is which now, so the object IDs are dealt out again: an ID must not tell a
-    // client which card of the deck list, or which card seen before the shuffle, it is. A generator of
-    // its own keeps the game's random numbers the same.
     auto side = b.rng;
     std::mt19937 dealer(side() ^ 0x9e3779b9u);
     std::vector<int> ids;

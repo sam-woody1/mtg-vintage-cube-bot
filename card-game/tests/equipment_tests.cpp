@@ -92,6 +92,29 @@ void test_equipped_creature_dies(const std::vector<card>& deck, const std::vecto
     CHECK(f.attached(gauntlet) == 0 && f.b.players[0].life == life + 2);
 }
 
+void test_detachment_and_lethal_damage(const std::vector<card>& deck, const std::vector<card>& all) {
+    for (int damage : {2, 3}) {
+        fixture f(deck, all);
+        const int gauntlet = f.field(0, "Ironbark Gauntlet");
+        const int bear = f.field(0, "Grizzly Bear");
+        CHECK(f.equip(0, gauntlet, bear));
+        const int life = f.b.players[0].life;
+        find_permanent(f.b, bear)->damage_marked = damage;
+        continuous_effect shield;
+        shield.target_id = bear;
+        shield.change.operation = continuous_operation::grant_protection;
+        shield.change.shield.colorless = true;
+        CHECK(add_continuous_effect(f.b, shield));
+        const bool lethal_while_equipped = damage >= f.toughness(bear);
+        engine_detail::grant_priority(f.b, 0);
+        CHECK(!find_permanent(f.b, bear) && f.attached(gauntlet) == 0);
+        const auto* last = last_known_of(f.b, bear);
+        CHECK(last && last->power == (lethal_while_equipped ? 4 : 2));
+        resolve_pending(f.b);
+        CHECK(f.b.players[0].life == life + (lethal_while_equipped ? 2 : 0));
+    }
+}
+
 void test_unattach_rules(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     advance_to(f.b, turn_step::main1);
@@ -234,6 +257,7 @@ void run_equipment_tests(const std::vector<card>& deck, const std::vector<card>&
     std::cout << "Equipment and Vehicles\n";
     test_equip(deck, all);
     test_equipped_creature_dies(deck, all);
+    test_detachment_and_lethal_damage(deck, all);
     test_unattach_rules(deck, all);
     test_crew(deck, all);
     test_blocks_trigger(deck, all);

@@ -1,5 +1,3 @@
-// Reads the draft database in a browser:  node viewer.mjs [database] [port]
-// It only reads, and only this computer can open it.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';

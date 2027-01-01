@@ -1,13 +1,5 @@
--- Decks. Loaded after cards.sql, cube_cards.sql and cube_abilities.sql so a deck can use
--- fixture cards and cube cards.
 BEGIN TRANSACTION;
 
--- ---------------------------------------------------------------------------
--- Decks
--- (SELECT id ...) looks the card up by name. A misspelled name gives NULL,
--- and card_id is NOT NULL, so the rebuild stops with an error instead of
--- silently leaving the card out.
--- ---------------------------------------------------------------------------
 INSERT INTO decks VALUES (1, 'Red Green Starter');
 INSERT INTO decks_cards VALUES (1, (SELECT id FROM cards WHERE is_face = 0 AND name = 'Mountain'),       10);
 INSERT INTO decks_cards VALUES (1, (SELECT id FROM cards WHERE is_face = 0 AND name = 'Forest'),         10);
@@ -45,8 +37,6 @@ INSERT INTO decks_cards VALUES (4, (SELECT id FROM cards WHERE is_face = 0 AND n
 INSERT INTO decks_cards VALUES (4, (SELECT id FROM cards WHERE is_face = 0 AND name = 'Quiet Mandate'), 3);
 INSERT INTO decks_cards VALUES (4, (SELECT id FROM cards WHERE is_face = 0 AND name = 'Ruin Ledger'), 3);
 
--- The two sample decks share a singleton pool. Basics are supplied separately.
--- Card 1228 is the cube's Lightning Bolt (1000 + its CubeList.txt line).
 INSERT INTO decks VALUES (5, 'Replay Green'), (6, 'Replay Red');
 INSERT INTO decks_cards VALUES
     (5, 3, 29), (5, 1, 1), (5, 8, 1), (5, 9, 1), (5, 10, 1), (5, 18, 1), (5, 19, 1),

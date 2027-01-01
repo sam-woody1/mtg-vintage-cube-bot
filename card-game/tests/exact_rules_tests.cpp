@@ -194,6 +194,78 @@ void test_building_moves(const std::vector<card>& deck, const std::vector<card>&
         for (const auto& each : build.options()) if (each.part == move_part::x) xs.push_back(each.number);
         report(xs == std::vector<int>({0, 1, 2}), name, "only an X that can be paid for");
     }
+    {
+        fixture f(deck, all);
+        auto spell = f.get("Grizzly Bear");
+        spell.cost.generic_cost = 200;
+        spell.cost.hybrid = {{mana_color::blue, mana_color::black}};
+        const int id = set_hand(f.b, 0, {spell}).front();
+        f.me.mana = pool_of(0, 240, 240, 240, 240, 240);
+        f.me.restricted_mana.push_back({pool_of(240, 0, 0, 0, 0, 0), mana_restriction::artifact_spells});
+        move_builder build(f.b, false);
+        report(choose(build, move_part::cast, id), name, "cast with a large pool");
+        const int wanted[] = {0, 0, 1, 0, 1, 200};
+        int steps = 0;
+        while (!build.finished() && ++steps <= 12) {
+            report(build.options().size() <= 65, name, "bounded number of payment options");
+            if (!choose(build, [&](const move_option& option) {
+                const auto& range = option.numbers;
+                if (option.part != move_part::spend || range.size() != 3 || range[0] < 1 || range[0] > 5) return false;
+                return range[1] <= wanted[range[0]] && wanted[range[0]] <= range[2];
+            })) break;
+        }
+        report(build.finished() && apply_game_action(f.b, build.action()) && f.me.mana.blue == 240 &&
+               f.me.mana.black == 239 && f.me.mana.red == 240 && f.me.mana.green == 239 && f.me.mana.colorless == 40 &&
+               f.me.restricted_mana.size() == 1 && f.me.restricted_mana.front().mana.white == 240,
+               name, "pay the hybrid in black and all generic in colorless");
+    }
+    for (const bool repeat : {false, true}) {
+        fixture f(deck, all);
+        auto spell = f.get("Grizzly Bear");
+        spell.modes = card::mode_rule{repeat ? 11 : 20, 10, 10, repeat};
+        const int id = set_hand(f.b, 0, {spell}).front();
+        f.me.mana = pool_of(0, 0, 0, 0, 2, 0);
+        move_builder build(f.b, false);
+        report(choose(build, move_part::cast, id), name, "cast with 184756 mode combinations");
+        std::vector<int> wanted;
+        for (int i = 0; i < 10; ++i) wanted.push_back(repeat ? 11 : i + 11);
+        for (int mode : wanted) {
+            if (build.finished()) break;
+            if (!choose(build, [&](const move_option& option) {
+                return option.part == move_part::modes && option.numbers == std::vector<int>{mode};
+            })) break;
+        }
+        report(build.finished() && apply_game_action(f.b, build.action()) && !f.b.priority.stack.empty() &&
+               f.b.priority.stack.back().modes == wanted,
+               name, "last legal combination of modes");
+    }
+    for (const bool repeat : {false, true}) {
+        fixture f(deck, all);
+        auto source = f.get("Grizzly Bear");
+        source.ability_modes.push_back({effect_event::triggered, 1, {10, 3, 3, repeat}});
+        for (int mode = 1; mode <= 10; ++mode) {
+            const auto target = mode < (repeat ? 10 : 8) ? target_kind::creature : target_kind::target_opponent;
+            source.effects.push_back({effect_event::triggered, effect_action::damage, 1, target});
+            source.effects.back().mode = mode;
+        }
+        const stack_entry trigger{stack_entry_kind::trigger, 0, source, effect_event::triggered, {}};
+        f.you.protection_from_everything = true;
+        f.b.priority.pending.push_back(trigger);
+        engine_detail::grant_priority(f.b, 0);
+        report(f.b.priority.pending.empty() && f.b.priority.stack.empty(), name, "no legal trigger modes");
+
+        f.you.protection_from_everything = false;
+        f.b.priority.pending.push_back(trigger);
+        engine_detail::grant_priority(f.b, 0);
+        const auto wanted = repeat ? std::vector<int>{10, 10, 10} : std::vector<int>{8, 9, 10};
+        const auto actions = legal_game_actions(f.b);
+        const auto* flat = actions.size() == 1 ? std::get_if<trigger_action>(&actions.front().payload) : nullptr;
+        report(flat && flat->modes == wanted, name, "the flat action list includes the only legal trigger");
+        move_builder build(f.b);
+        report(trigger_choice_player(f.b) == 0 && build.finished() && apply_game_action(f.b, build.action()) &&
+               !f.b.priority.stack.empty() && f.b.priority.stack.back().modes == wanted,
+               name, "only the last combination of trigger modes has legal targets");
+    }
 }
 
 void test_loops(const std::vector<card>& deck, const std::vector<card>& all) {

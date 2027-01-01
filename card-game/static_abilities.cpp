@@ -8,6 +8,7 @@
 #include <climits>
 #include <utility>
 
+
 namespace {
 constexpr card_type every_card_type[] = {card_type::creature, card_type::instant, card_type::sorcery,
                                          card_type::land, card_type::artifact, card_type::enchantment,
@@ -32,8 +33,6 @@ bool condition_holds(const Battle& b, const static_ability& ability, const perma
         case static_condition::none: return true;
         case static_condition::delirium: return has_delirium(b, source.controller);
         case static_condition::entered_this_turn: return source.entered_turn == b.turn_number;
-        // Current characteristics. Computing them reads statics, this one included: asked again from
-        // inside that, the printed ones answer (no condition in the cube depends on another's).
         case static_condition::control: {
             static thread_local bool computing = false;
             const bool nested = computing;

@@ -1,12 +1,10 @@
 cmake_minimum_required(VERSION 3.15)
 project(card_game LANGUAGES C CXX)
 
-# Optimised by default; pass -DCMAKE_BUILD_TYPE=Debug for debugging.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-# Warnings for our own code (not the bundled SQLite).
 function(card_game_warnings target)
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(${target} PRIVATE -Wall -Wextra)
@@ -55,13 +53,11 @@ target_link_libraries(card-engine-replay PRIVATE card_engine)
 card_game_warnings(card-engine-replay)
 add_dependencies(card-engine-replay card_database)
 
-# Random-play fuzzer over legal_game_actions (see tools/fuzz_games.cpp).
 add_executable(fuzz_games tools/fuzz_games.cpp)
 target_link_libraries(fuzz_games PRIVATE card_engine Threads::Threads)
 card_game_warnings(fuzz_games)
 add_dependencies(fuzz_games card_database)
 
-# The draft simulator (see draft/README.md). Its database schema is compiled in.
 file(READ draft/schema.sql draft_schema)
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/draft/schema.inc" "R\"SCHEMA(${draft_schema})SCHEMA\"")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS draft/schema.sql)
@@ -108,7 +104,6 @@ if(BUILD_TESTING)
     add_dependencies(card_engine_tests card_database)
     add_test(NAME engine COMMAND card_engine_tests)
 
-    # The rules audit's probes (tests/rules_audit/README.md): one test for each group, so they run side by side.
     set(audit_groups c1 c2 c3 c4 c5 r1 r2 r3a r3b r4 r5a r5b cards listing recorded gaps combos layers fights pauses texts leftovers grids samples1 samples2 leaving reading knowledge views)
     list(TRANSFORM audit_groups PREPEND tests/rules_audit/group_ OUTPUT_VARIABLE audit_sources)
     list(TRANSFORM audit_sources APPEND .cpp)
@@ -120,7 +115,6 @@ if(BUILD_TESTING)
         add_test(NAME rules_audit_${group} COMMAND rules_audit_tests ${group})
     endforeach()
 
-    # The draft simulator; the parts that are scripts need node.
     add_executable(draft_tests tests/draft/draft_tests.cpp)
     target_link_libraries(draft_tests PRIVATE draft_simulator)
     target_compile_definitions(draft_tests PRIVATE CARDS_DATABASE="${CMAKE_CURRENT_BINARY_DIR}/cards.db"
@@ -140,8 +134,6 @@ if(BUILD_TESTING)
 
     add_test(NAME replay_default COMMAND card-engine-replay)
     add_test(NAME replay_alternate COMMAND card-engine-replay 42)
-    # A short random-play run: 20 games of up to 30 turns with each policy (a few seconds). At some decisions the listed
-    # actions are compared with every move a move_builder can make.
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/fuzz-smoke")
     foreach(policy uniform kinds builder)
         add_test(NAME fuzz_smoke_${policy}

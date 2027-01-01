@@ -1,6 +1,3 @@
-# Divided damage (601.2d) and copies of spells (707.10): storm, replicate, chain copies, "cast or
-# copy" triggers (Stage 7 part 3, lane H).
-
 === divided: illegal target's share dealt anyway
 @ resolution.cpp
 <<<
@@ -36,10 +33,8 @@
 @ resolution.cpp
 <<<
         if (instruction.divided) {
-            // Each legal target
 >>>
         if (false) {
-            // Each legal target
 
 === division_fits: shares may be 0
 @ targets.cpp
@@ -108,8 +103,6 @@
         for (int i = 0; i < choice.replicate; ++i) base += replicate->mana;
 >>>
 
-# Crashes rather than failing cleanly: without the check, a card with no replicate cost reads
-# cost_options.end(). "only a card with replicate" in test_replicate reaches it, so it is caught.
 === cast: replicate on any card
 @ battle.cpp
 <<<
@@ -153,7 +146,7 @@
 === triggers: cast triggers see copies
 @ triggers.cpp
 <<<
-    if (event.copy && !condition.or_copy) return false;   // a copy isn't cast (rule 707.10)
+    if (event.copy && !condition.or_copy) return false;
 >>>
 
 === triggers: replicate trigger without replicate
@@ -175,10 +168,6 @@
                                                                             : entry.controller;
 >>>
     const int copier = entry.controller;
-
-# Removed as equivalent: "copy: no target still copies" (return false instead of finished()). Both
-# end the instruction; finished() only also resets copy progress, which no later instruction of a
-# spell with a copy_spell instruction reads.
 
 === copy: payment skipped
 @ spell_copies.cpp
@@ -283,10 +272,6 @@
         if (!captured) continue;
         copy.targets[i] = captured->front();
 
-# Removed: "copy targets: wrong count accepted" (only too many refused). Too few entries then read
-# past the end of the vector: undefined behaviour, which "one entry for each target" in
-# test_replicate only catches by luck. It needs a checked build (_GLIBCXX_ASSERTIONS) to fail cleanly.
-
 === copy targets: same object twice
 @ spell_copies.cpp
 <<<
@@ -335,10 +320,6 @@
     copies.condition.replicated = !storm;
 >>>
 
-# Removed as equivalent: "loader: storm on a creature" and "loader: two replicate costs" (one on a
-# permanent). Storm and replicate add a copy_spell cast trigger, and validate_effect_action already
-# rejects copy_spell on anything but an instant or sorcery; these checks only give a clearer message.
-
 === loader: or_copy on any trigger
 @ cards.cpp
 <<<
@@ -350,10 +331,8 @@
 @ cards.cpp
 <<<
     if (e.divided) {
-        // "N damage divided
 >>>
     if (false) {
-        // "N damage divided
 
 === loader: two divided instructions
 @ cards.cpp
@@ -373,10 +352,6 @@
                 false)
                 fail("copy_spell copies
 
-# Removed as equivalent: "loader: storm amount on any action". amount_from 'storm' or 'replicate'
-# leaves amount 0, and the tested row ("storm amount on damage") is still rejected for that. An
-# action that accepts amount 0 would need a new rejected row to bring this mutant back.
-
 === loader: unless_pays anywhere
 @ cards.cpp
 <<<
@@ -392,9 +367,6 @@
 >>>
         std::vector<int> replicates{0};
         if (false)
-
-# Removed as equivalent: "lister: replicate as an alternative" and "lister: shares may be 0". Every
-# listed action is first tried against the rules, which refuse both, so neither is ever listed.
 
 === lister: no divisions for spells
 @ legal_actions.cpp
@@ -431,5 +403,5 @@ if (accepted)
 === lister: copy targets must all change
 @ legal_actions.cpp
 <<<
-            spec.optional = true;   // unchosen: unchanged
+            spec.optional = true;
 >>>

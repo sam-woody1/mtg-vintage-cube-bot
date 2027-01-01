@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-// Automatic engine mutation testing. It finds every condition in the engine sources and makes one
-// mutant for each part of it: an operand of && that is ignored (always true), an operand of ||
-// that is ignored (always false), an "if" that always or never runs, and < <= > >= off by one.
-//
-// All mutants are compiled into one test binary, each behind a switch (CARD_MUTANT=<number>), so
-// there is one build instead of one per mutant. A first run notes which switches the tests reach;
-// a mutant nothing reaches is reported as NOT REACHED without running. The rest each run the
-// rules audit suite (rules_audit_tests, a few seconds) and then the engine tests, until a check
-// fails. A mutant that leaves every test passing SURVIVED: either a missing test or an equivalent mutant (the condition is redundant); review them.
-//
-// Usage: node tools/mutate-engine-auto.mjs [--build card-game/build] [--jobs N] [--sample K]
-//        [--work DIR] [--only LIST] [--audit-only GROUPS] [file.cpp...]
-// --build names a configured build folder whose compiler settings are reused; cmake and the compiler's
-// DLLs must be on PATH. --sample K runs every K-th mutant. --only LIST runs only the mutants whose
-// "file:line kind" lines are in LIST (a file of earlier SURVIVED lines). --audit-only GROUPS
-// skips the engine tests and runs these groups of the rules audit suite (a,b,c or all). Without files
-// it covers every engine source except the
-// database loader (cards.cpp, which expect_rejected_rows tests cover) and the command line (main.cpp).
-// The work folder (default: a new temporary folder) holds a snapshot, so sources can be edited meanwhile.
 import { spawn } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
@@ -45,8 +26,6 @@ const source = resolve(build, "..");
 const skipped = new Set(["cards.cpp", "main.cpp"]);
 const files = named.length ? named : readdirSync(source).filter((name) => name.endsWith(".cpp") && !skipped.has(name));
 
-// A copy of the text with strings, characters and comments blanked out, so brackets and operators
-// can be found by position.
 function blank(text) {
   return text.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|(?<![0-9a-fA-F])'(?:\\.|[^'\\\n])+'/g,
     (found) => found.replace(/[^\n]/g, "_"));
@@ -59,7 +38,6 @@ function closing(code, open) {
   }
   return -1;
 }
-// The positions where `operator` splits code[start, end) at its top level.
 function split(code, start, end, operator) {
   const parts = [];
   let depth = 0, from = start;
@@ -88,13 +66,12 @@ function instrument(file, text) {
   const lineOf = (position) => text.slice(0, position).split("\n").length;
   const add = (kind, position, what) => {
     mutants.push({ file, line: lineOf(position), kind, what: what.replace(/\s+/g, " ").slice(0, 110) });
-    return mutants.length;   // numbers start at 1; 0 is the unmutated engine
+    return mutants.length;
   };
   const wrap = (start, end, open) => {
     before.set(start, (before.get(start) ?? "") + open);
     after.set(end, ")" + (after.get(end) ?? ""));
   };
-  // `neutral` is the value that makes this operand not matter, or null for a whole condition.
   function visit(range, neutral) {
     const [start, end] = trimmed(code, range);
     if (start >= end) return;
@@ -109,7 +86,6 @@ function instrument(file, text) {
       return;
     }
     if (code[start] === "(" && closing(code, start) === end - 1) return visit([start + 1, end - 1], neutral);
-    // One comparison and nothing nested that is edited itself.
     const found = [...code.slice(start, end).matchAll(/ (<=|>=|<|>) /g)];
     if (found.length !== 1 || /[{}]/.test(code.slice(start, end)) || code.slice(start, end).includes("&&") ||
         code.slice(start, end).includes("||")) return;
@@ -126,7 +102,6 @@ function instrument(file, text) {
     let inside = [open + 1, close];
     const statements = split(code, inside[0], inside[1], ";");
     if (statements.length > 1) inside = statements.at(-1);
-    // A declaration ("if (const auto x = ...)") has a single = outside brackets.
     const flat = split(code, inside[0], inside[1], "=");
     if (flat.length > 1 && /^\s*(const\b|auto\b|int\b|[\w:]+[&*\s]+\w+\s*$)/.test(code.slice(...flat[0]))) continue;
     visit(inside, null);
@@ -143,7 +118,6 @@ function instrument(file, text) {
   replaced.sort((left, right) => left[0] - right[0]);
   let next = 0;
   for (let i = 0; i <= text.length; ++i) {
-    // Something ending here closes before anything starting here opens.
     if (after.has(i)) result += after.get(i);
     if (before.has(i)) result += before.get(i);
     if (next < replaced.length && replaced[next][0] === i) {
@@ -174,7 +148,6 @@ const snapshot = join(work, "card-game");
 cpSync(source, snapshot, { recursive: true, filter: (path) =>
   !(/[\\/](build[^\\/]*|\.git)$/.test(path) && statSync(path).isDirectory()) });
 writeFileSync(join(snapshot, "card_mutant.h"), `#pragma once
-// Written by tools/mutate-engine-auto.mjs: the switch for each mutant.
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -271,6 +244,5 @@ await Promise.all(workers.map(async (folder) => {
   }
 }));
 if (temporary) rmSync(work, { recursive: true, force: true });
-// A crash or a hang is a caught mutant too: the suite can't pass with it.
 console.log(`${queue.length} mutants: ${Object.entries(counts).map(([kind, count]) => `${count} ${kind}`).join(", ")}`);
 process.exit(counts.survived || counts["not reached"] ? 1 : 0);

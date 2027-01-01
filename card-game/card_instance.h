@@ -4,8 +4,6 @@
 
 #include <memory>
 
-// A card definition shared by every object made from it. Definitions never change during a game
-// (changes go through continuous effects), so copying a game copies pointers, not card text.
 class card_ref {
 public:
     card_ref() : card_ref(blank()) {}

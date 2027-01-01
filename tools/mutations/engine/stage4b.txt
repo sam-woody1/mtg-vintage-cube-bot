@@ -1,15 +1,13 @@
-# Stage 4 part 2: variable amounts.
-
 === X filter never filled in
 @ resolution.cpp
 <<<
-        if (with_amount.filter.uses_x()) with_amount.filter = with_amount.filter.with_x(entry.x);   // "mana value X or less"
+        if (with_amount.filter.uses_x()) with_amount.filter = with_amount.filter.with_x(entry.x);
 >>>
 
 === search X not filled in
 @ resolution.cpp
 <<<
-            spec.filter = spec.filter.with_x(entry.x);   // "with mana value X or less"
+            spec.filter = spec.filter.with_x(entry.x);
 >>>
 
 === X bound off by one
@@ -127,10 +125,10 @@
 === each_permanent only yours
 @ effects.cpp
 <<<
-        case target_kind::each_permanent:   // "all artifacts and creatures with ...": its filter applies
+        case target_kind::each_permanent:
             for (int p = 0; p < 2; ++p) {
 >>>
-        case target_kind::each_permanent:   // "all artifacts and creatures with ...": its filter applies
+        case target_kind::each_permanent:
             for (int p = controller; p == controller; ++p) {
 
 === X target filter allowed

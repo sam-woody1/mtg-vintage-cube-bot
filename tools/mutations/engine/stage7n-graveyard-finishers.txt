@@ -1,5 +1,3 @@
-# Stage 7 part 4 (lane K): graveyard recursion and finishers.
-
 === escape exiles nothing
 @ battle.cpp
 <<<
@@ -41,7 +39,6 @@ extra->exile, choice))
         if (!may_play_from_graveyard(b, player_index)) return false;
 >>>
 
-
 === graveyard_play flag ignored
 @ battle.cpp
 <<<
@@ -76,7 +73,6 @@ b.players[0].graveyard_play_turn == b.turn_number;
     form.escape_exiles = permission->escape_exiles;
 >>>
 
-
 === graveyard play pays the graveyard cost only
 @ battle.cpp
 <<<
@@ -104,17 +100,12 @@ b.players[0].graveyard_play_turn == b.turn_number;
         destination.escaped = entry.escaped;
 >>>
 
-
 === persist returns without a counter
 @ resolution.cpp
 <<<
                 back.counters = instruction.counter_kind.empty() ? 0 : instruction.amount;
 >>>
                 back.counters = 0;
-
-# Removed as equivalent: "return_it from anywhere" and "shuffle_it takes the card from any zone".
-# "It" is looked up by the object ID the card got in the graveyard; a card that leaves the
-# graveyard gets a new ID (rule 400.7), so it is never found in another zone.
 
 === no shuffle when the card is gone
 @ resolution.cpp
@@ -129,13 +120,11 @@ b.players[0].graveyard_play_turn == b.turn_number;
             if (owner >= 0) after_zone_moves(b, {zone_move_followup::kind::shuffle_library, owner});
 >>>
 
-
 === shuffle_it leaves the card
 @ resolution.cpp
 <<<
             if (there) move_card(b, id, {zone::library});
 >>>
-
 
 === owner_shuffles uses the controller
 @ resolution.cpp
@@ -201,13 +190,11 @@ b.players[0].graveyard_play_turn == b.turn_number;
             incoming.escaped = to.escaped;
 >>>
 
-
 === entering counters dropped
 @ zones.cpp
 <<<
-            if (to.counters > 0) incoming.counters[to.counter_kind] += to.counters;   // "with a -1/-1 counter on it"
+            if (to.counters > 0) incoming.counters[to.counter_kind] += to.counters;
 >>>
-
 
 === triggers lose the moved card
 @ zones.cpp
@@ -221,7 +208,6 @@ b.players[0].graveyard_play_turn == b.turn_number;
 <<<
         if (destination == zone::library && plan.move.destination.shuffle) shuffled.push_back(owner);
 >>>
-
 
 === every library arrival shuffles
 @ zones.cpp
@@ -396,7 +382,6 @@ player.poison > poison_to_lose;
            (shield.colored_spells && source.spell && source.colors != 0) ||
 >>>
 
-
 === abilities on the stack are spells
 @ protection.cpp
 <<<
@@ -450,9 +435,8 @@ printed_colors(c), false, e.target_optional
 === graveyard ability keeps its card
 @ abilities.cpp
 <<<
-    if (ability->from_graveyard) moves.push_back({source_id, {zone::exile}});   // "Exile this card from your graveyard"
+    if (ability->from_graveyard) moves.push_back({source_id, {zone::exile}});
 >>>
-
 
 === graveyard ability from any graveyard
 @ abilities.cpp
@@ -471,9 +455,9 @@ printed_colors(c), false, e.target_optional
 === graveyard play not listed
 @ legal_actions.cpp
 <<<
-            if (any_card) {   // for its own cost, or an alternative to it
+            if (any_card) {
 >>>
-            if (false) {   // for its own cost, or an alternative to it
+            if (false) {
 
 === graveyard abilities not listed
 @ legal_actions.cpp
@@ -495,20 +479,17 @@ printed_colors(c), false, e.target_optional
                 printed.graveyard_play = own.has_value();
 >>>
 
-
 === graveyard_play flag lost in listing
 @ legal_actions.cpp
 <<<
             choice.graveyard_play = base.graveyard_play;
 >>>
 
-
 === persist adds no trigger
 @ cards.cpp
 <<<
         if (c.has_keyword(keyword::persist)) add_persist(c);
 >>>
-
 
 === persist returns with two counters
 @ cards.cpp
@@ -536,7 +517,6 @@ printed_colors(c), false, e.target_optional
 <<<
         casting.escape_exiles = row.integer("escape_exiles");
 >>>
-
 
 === infect on any card
 @ cards.cpp
@@ -588,14 +568,12 @@ printed_colors(c), false, e.target_optional
             if (e.event != effect_event::triggered) fail("owner_shuffles_graveyard belongs to a triggered ability");
 >>>
 
-
 === play_from_graveyard shape unchecked
 @ cards.cpp
 <<<
             if (t != target_kind::you || e.amount != 0)
                 fail("play_from_graveyard and exile_instead_of_graveyard need target 'you' and amount 0");
 >>>
-
 
 === discarded_nonland without a discard
 @ cards.cpp
@@ -623,7 +601,6 @@ printed_colors(c), false, e.target_optional
 <<<
         ability.from_graveyard = row.flag("from_graveyard");
 >>>
-
 
 === shuffle no_target check dropped
 @ cards.cpp

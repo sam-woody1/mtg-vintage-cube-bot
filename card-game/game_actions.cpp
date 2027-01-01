@@ -286,6 +286,7 @@ bool is_legal_game_action(const Battle& b, const game_action& action) {
 std::optional<std::size_t> replay_game(Battle& b, const game_setup& setup,
                                        const std::vector<game_action>& actions) {
     start_battle(b, setup.decks[0], setup.decks[1], setup.seed, setup.starting_player, setup.companions);
+    b.always_order_graveyard = setup.always_order_graveyard;
     for (std::size_t i = 0; i < actions.size(); ++i)
         if (!apply_game_action(b, actions[i])) return i;
     return std::nullopt;

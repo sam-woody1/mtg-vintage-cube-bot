@@ -1,4 +1,3 @@
-# Stage 4 part 5: Stage 3 stragglers.
 wave four counters | UPDATE card_entering_counters SET amount=4 WHERE card_id=1058
 wave no fading | DELETE FROM card_effects WHERE card_id=1058 AND action='remove_counter_or_sacrifice'
 wave each upkeep | UPDATE card_triggers SET player='any' WHERE card_id=1058 AND ability_index=1

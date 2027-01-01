@@ -1,4 +1,5 @@
 #include "audit.h"
+#include "player_view.h"
 
 #include <chrono>
 #include <fstream>

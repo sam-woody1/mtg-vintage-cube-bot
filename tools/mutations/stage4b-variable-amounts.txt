@@ -1,4 +1,3 @@
-# Stage 4 part 2: variable amounts.
 absent lands too | UPDATE card_effects SET target_filter=NULL WHERE card_id=1045
 absent on top | UPDATE card_effects SET amount_x=NULL, amount=1 WHERE card_id=1045
 gsz any color | UPDATE card_effects SET search_filter='mv<=x' WHERE card_id=1300 AND position=1

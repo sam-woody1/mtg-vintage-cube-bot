@@ -13,7 +13,6 @@ bool looks_at_order(const card& each) {
     return does(each) || (each.face_card && does(*each.face_card));
 }
 
-// Whether `player` has a card that looks at the order, or has seen one. Never found by way of what they don't know.
 bool order_matters_to(const Battle& b, int player) {
     const auto any = [](const std::vector<card_instance>& cards, const auto& known) {
         return std::any_of(cards.begin(), cards.end(), [&](const card_instance& each) { return known(each) && looks_at_order(each.source); });
@@ -113,7 +112,8 @@ void engine_detail::ask_graveyard_order(Battle& b, const std::vector<int>& objec
         for (auto id = object_ids.rbegin(); id != object_ids.rend(); ++id)
             if (const auto* each = in_graveyard(b, player, *id); each && !each->source->token && each->source->has_type(card_type::creature))
                 request.object_ids.push_back(*id);
-        if (request.object_ids.size() < 2 || to_place(b, request).empty() || !order_matters_to(b, player)) continue;
+        if (request.object_ids.size() < 2 || to_place(b, request).empty()) continue;
+        if (!b.always_order_graveyard && !order_matters_to(b, player)) continue;
         request.id = b.next_graveyard_order_id++;
         b.graveyard_orders.push_back(std::move(request));
     }

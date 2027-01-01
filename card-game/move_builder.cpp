@@ -1,9 +1,3 @@
-// The move builder: a program for each decision that asks for one part of the move after another.
-//
-// The programs are run again from the start with the answers so far (script). Where one needs an answer it doesn't have,
-// it stops, and its question is the next step. An option is offered only if some way of finishing the move from there
-// is legal, which is found out by running on (searcher). The programs only have to ask for enough: is_legal_game_action
-// has the last word on every finished move.
 #include "move_builder.h"
 #include "abilities.h"
 #include "casting_permissions.h"
@@ -18,12 +12,14 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 #include <tuple>
 
 namespace {
 constexpr int any_number = 1 << 20;
+constexpr std::size_t direct_choices = 64;
 
 struct question {};
 struct dead_end {};
@@ -721,38 +717,86 @@ struct programs {
             return result;
     }
     action_payload spent(script& s, action_payload payload, const payment_due& due) const {
-        const auto& state = due.game.players[player];
-        auto have = amounts(state.mana);
-        for (const auto& each : state.restricted_mana) {
-            const auto more = amounts(each.mana);
-            for (std::size_t i = 0; i < 6; ++i) have[i] += more[i];
+        if (!due.cost.generic_cost && !due.cost.x_count && due.cost.hybrid.empty()) return payload;
+        const auto available = spendable_mana(due);
+        const auto have = amounts(available);
+        if (std::count_if(have.begin(), have.end(), [](int n) { return n > 0; }) < 2) return payload;
+        using counts = std::array<int, 6>;
+        std::set<counts> minima;
+        int needed = 0;
+        auto choice = due.choice;
+        if (due.spell && (*due.spell)->x_life_cost) choice.x = 0;
+        const auto hybrids = choice.hybrid.empty() ? due.cost.hybrid.size() : 0;
+        if (hybrids > 12) throw dead_end{};
+        if (hybrids) choice.hybrid.resize(hybrids);
+        for (unsigned mask = 0; mask < (1u << hybrids); ++mask) {
+            for (std::size_t i = 0; i < hybrids; ++i) choice.hybrid[i] = (mask >> i) & 1u;
+            const auto cost = apply_cost_choice(due.cost, choice);
+            if (!cost || !can_pay(available, cost->mana)) continue;
+            needed = cost->mana.mana_value();
+            minima.insert(amounts(to_pool(cost->mana)));
         }
-        const auto& life = due.choice.phyrexian_life;
-        const int needed = due.cost.mana_value() - static_cast<int>(std::count(life.begin(), life.end(), true));
-        std::vector<move_option> options{{move_part::spend}};
-        int kinds = 0, tried = 0;
-        for (int each : have) kinds += each > 0;
-        if (kinds < 2 || needed <= 0) return payload;
-        std::array<int, 6> using_up{};
-        const auto fill = [&](const auto& self, std::size_t at, int left) -> void {
-            if (++tried > 200000) return;
-            if (at == 6) {
-                if (left != 0) return;
-                const auto pool = pool_with(using_up);
-                if (!can_pay(due, pool)) return;
-                options.push_back({move_part::spend});
-                options.back().pool = pool;
-                return;
-            }
-            for (int use = std::min(left, have[at]); use >= 0; --use) {
-                using_up[at] = use;
-                self(self, at + 1, left - use);
-            }
-            using_up[at] = 0;
+        if (minima.empty()) throw dead_end{};
+
+        const auto tail = [](const counts& values, std::size_t at) {
+            return std::accumulate(values.begin() + static_cast<std::ptrdiff_t>(at + 1), values.end(), 0);
         };
-        fill(fill, 0, needed);
-        if (options.size() <= 2) return payload;
-        const auto pool = s.ask(std::move(options)).pool;
+        std::set<counts, std::greater<counts>> payments;
+        counts spent{};
+        for (const auto& minimum : minima) {
+            const auto fill = [&](const auto& self, std::size_t at, int left) -> void {
+                if (at == have.size()) { payments.insert(spent); return; }
+                const int lo = std::max(minimum[at], left - tail(have, at));
+                const int hi = std::min(have[at], left - tail(minimum, at));
+                for (int n = hi; n >= lo && payments.size() <= direct_choices; --n) {
+                    spent[at] = n;
+                    self(self, at + 1, left - n);
+                }
+            };
+            fill(fill, 0, needed);
+            if (payments.size() > direct_choices) break;
+        }
+        if (payments.size() == 1) return payload;
+        if (payments.size() <= direct_choices) {
+            std::vector<move_option> options{{move_part::spend}};
+            for (const auto& allocation : payments) {
+                options.push_back({move_part::spend});
+                options.back().pool = pool_with(allocation);
+            }
+            const auto pool = s.ask(std::move(options)).pool;
+            if (pool.total()) pay_exactly(payload, pool);
+            return payload;
+        }
+
+        bool allow_default = true;
+        int left = needed;
+        for (std::size_t at = 0; at < have.size(); ++at) {
+            int lo = std::max(0, left - tail(have, at)), hi = std::min(have[at], left);
+            const auto fits = [&](const counts& minimum, int first, int last) {
+                return minimum[at] <= last && tail(minimum, at) <= left - first;
+            };
+            while (lo < hi) {
+                const int width = (hi - lo) / static_cast<int>(direct_choices) + 1;
+                std::vector<move_option> options;
+                for (int first = lo; first <= hi; first += width) {
+                    const int last = std::min(hi, first + width - 1);
+                    if (std::any_of(minima.begin(), minima.end(), [&](const counts& m) { return fits(m, first, last); }))
+                        options.push_back({move_part::spend, 0, 0, {static_cast<int>(at), first, last}});
+                }
+                if (allow_default && options.size() > 1) options.insert(options.begin(), move_option{move_part::spend});
+                if (options.size() > 1) allow_default = false;
+                const auto& pick = options.size() == 1 ? options.front() : s.ask(std::move(options));
+                if (pick.numbers.empty()) return payload;
+                lo = pick.numbers[1];
+                hi = pick.numbers[2];
+            }
+            for (auto it = minima.begin(); it != minima.end(); )
+                if (fits(*it, lo, lo)) ++it;
+                else it = minima.erase(it);
+            spent[at] = lo;
+            left -= lo;
+        }
+        const auto pool = pool_with(spent);
         if (pool.total() > 0) pay_exactly(payload, pool);
         return payload;
     }
@@ -829,7 +873,7 @@ struct programs {
         if (definition.modes) {
             const auto& rule = *definition.modes;
             if (set_mode) choice.modes = {choice.kicked ? 2 : 1};
-            else choice.modes = modes(s, ::mode_choices(&rule, 100000));
+            else choice.modes = modes(s, &rule);
         }
         choice.phyrexian_life = life_or_mana(s, base.phyrexian_count());
 
@@ -924,12 +968,33 @@ struct programs {
         return paid(s, start.make(at.targets, choice));
     }
 
-    static std::vector<int> modes(script& s, const std::vector<std::vector<int>>& choices) {
-        if (choices.empty()) throw dead_end{};
-        if (choices.size() == 1) return choices.front();
-        std::vector<move_option> options;
-        for (const auto& each : choices) { options.push_back({move_part::modes}); options.back().numbers = each; }
-        return s.ask(std::move(options)).numbers;
+    static std::vector<int> modes(script& s, const card::mode_rule* rule, int x = 0) {
+        if (!rule) return {};
+        const int most = rule->max_is_x ? std::min(rule->choose_max, std::max(x, 0)) : rule->choose_max;
+        if (most < rule->choose_min) throw dead_end{};
+        if (most <= static_cast<int>(direct_choices)) {
+            const auto choices = mode_choices(rule, direct_choices + 1, x);
+            if (choices.size() == 1) return choices.front();
+            if (choices.size() <= direct_choices) {
+                std::vector<move_option> options;
+                for (const auto& each : choices) options.push_back({move_part::modes, 0, 0, each});
+                return s.ask(std::move(options)).numbers;
+            }
+        }
+        std::vector<int> chosen;
+        int from = 1;
+        while (static_cast<int>(chosen.size()) < most) {
+            std::vector<move_option> options;
+            const int shortfall = rule->choose_min - static_cast<int>(chosen.size());
+            if (shortfall <= 0) options.push_back({move_part::done});
+            const int last = rule->repeatable ? rule->count : rule->count - std::max(0, shortfall - 1);
+            for (int mode = from; mode <= last; ++mode) options.push_back({move_part::modes, 0, 0, {mode}});
+            const auto& pick = options.size() == 1 ? options.front() : s.ask(std::move(options));
+            if (pick.part == move_part::done) break;
+            chosen.push_back(pick.numbers.front());
+            from = chosen.back() + (rule->repeatable ? 0 : 1);
+        }
+        return chosen;
     }
 
     action_payload activate(script& s, const activation_start& start) const {
@@ -938,7 +1003,7 @@ struct programs {
         const permanent* source = start.permanent ? find_permanent(b, start.source_id) : nullptr;
         activation_payment payment;
         auto& choice = payment.choice;
-        choice.modes = modes(s, ::mode_choices(mode_rule_of(start.definition, effect_event::activated, ability.index), 100000));
+        choice.modes = modes(s, mode_rule_of(start.definition, effect_event::activated, ability.index));
         if (ability.loyalty_x) choice.x = s.number(move_part::x, up_to(source ? source->counter_count("loyalty") : 0));
         else if (ability.mana.x_count > 0)
             choice.x = s.number(move_part::x, up_to((money.most() + ability_cost_reduction(b, player, source) + ability_cost_reduction(b, player, source, true)) / ability.mana.x_count));
@@ -1049,7 +1114,7 @@ struct programs {
         for (const auto& each : starts.activations) {
             options.push_back({move_part::activate, each.source_id, ways[each.source_id]++});
             options.back().card = each.definition;
-            options.back().ability = each.ability.index;
+            options.back().ability = each.named > 0 ? each.named : each.ability.index;
         }
         const auto only = options.size() == 1;
         const move_option pick = only ? options.front() : s.ask(std::move(options));
@@ -1127,7 +1192,7 @@ struct programs {
         const auto index = static_cast<std::size_t>(pick.number);
         if (pick.part == move_part::leave_unrevealed) return trigger_action{index, {}, {}, {0}};
         const auto& entry = pending[index];
-        const auto chosen = modes(s, ::mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index), 100000, entry.x));
+        const auto chosen = modes(s, mode_rule_of(entry.source, entry.event, entry.ability_index), entry.x);
         const auto at = aim_for(s, entry.source, entry.event, entry.ability_index, entry.source_object_id, chosen, entry.x,
                                 engine_detail::counted_targets(entry), 0);
         return trigger_action{index, at.targets, at.division, chosen};
@@ -1224,6 +1289,8 @@ struct move_builder::state {
     treasurer money;
     programs program;
     std::vector<std::size_t> answers{};
+    std::vector<move_option> selected{};
+    std::vector<std::size_t> selection_depths{};
     std::vector<move_option> options{};
     std::vector<std::size_t> places{};
     std::set<std::vector<std::size_t>> stuck{};
@@ -1306,6 +1373,10 @@ struct move_builder::state {
             if (answers.empty()) throw std::logic_error("move_builder: no legal move");
             stuck.insert(answers);
             answers.pop_back();
+            if (!selection_depths.empty() && selection_depths.back() == answers.size()) {
+                selection_depths.pop_back();
+                selected.pop_back();
+            }
         }
     }
 };
@@ -1341,8 +1412,11 @@ move_builder& move_builder::operator=(move_builder&&) noexcept = default;
 bool move_builder::finished() const { return state_->finished.has_value(); }
 const game_action& move_builder::action() const { return state_->finished.value(); }
 const std::vector<move_option>& move_builder::options() const { return state_->options; }
+const std::vector<move_option>& move_builder::selected() const { return state_->selected; }
 void move_builder::choose(std::size_t option) {
     if (finished()) throw std::logic_error("move_builder: the move is finished");
+    state_->selected.push_back(state_->options.at(option));
+    state_->selection_depths.push_back(state_->answers.size());
     state_->answers.push_back(state_->places.at(option));
     state_->proceed();
 }
@@ -1405,7 +1479,15 @@ std::string move_option_text(const move_option& option, const std::function<std:
             return text;
         }
         case move_part::pay: return "Pay with the mana you have";
-        case move_part::spend: return option.pool.total() == 0 ? "Spend mana in the usual way" : "Spend " + mana_of(option.pool);
+        case move_part::spend: {
+            if (option.numbers.size() == 3) {
+                const char* const colors[] = {"white", "blue", "black", "red", "green", "colorless"};
+                const auto& range = option.numbers;
+                const auto end = range[1] == range[2] ? std::string() : " to " + std::to_string(range[2]);
+                return "Spend " + std::to_string(range[1]) + end + " " + colors[range[0]] + " mana";
+            }
+            return option.pool.total() == 0 ? "Spend mana in the usual way" : "Spend " + mana_of(option.pool);
+        }
         case move_part::trigger: return "Put a triggered ability of " + it() + " on the stack next (waiting ability " + std::to_string(option.number + 1) + ")";
         case move_part::leave_unrevealed: return "Don't reveal the miracle card";
         case move_part::attack: return it() + (option.number < 0 ? " doesn't attack" : option.number == 0 ? " attacks the player" : " attacks " + name(option.number));

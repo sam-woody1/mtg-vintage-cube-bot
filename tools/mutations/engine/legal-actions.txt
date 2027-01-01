@@ -1,11 +1,7 @@
-# legal_game_actions, the action text format, and the fuzzer's dead-token fix; then the review
-# fixes (must-attack creatures, costs paid, crew, large scry and surveil, the caps).
-
 === dead tokens linger until the next check
 @ state_actions.cpp
 <<<
         if (b.zone_moves) return changed;
-        // The checks repeat until none apply (rule 704.3): tokens that just died cease to exist.
         erase_all_tokens();
 >>>
         if (b.zone_moves) return changed;
@@ -326,7 +322,7 @@ probe(search_action{search->request_id, std::nullopt});
 === text accepts trailing words
 @ action_text.cpp
 <<<
-    if (r.in >> rest) return std::nullopt;   // trailing text
+    if (r.in >> rest) return std::nullopt;
 >>>
 
 === text accepts a bad boolean

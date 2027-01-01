@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-// Engine mutation testing: each mutant replaces one piece of engine source, then the engine is
-// rebuilt and the test binary runs. A mutant is caught ("killed") when a test fails. One that
-// leaves every test passing is a survivor and fails this script.
-//
-// It works on a snapshot: at the start it copies card-game's sources (not its build folders) into
-// a scratch folder per worker and builds there, so the real sources can be edited and rebuilt
-// while it runs.
-//
-// Usage: node tools/mutate-engine.mjs [--build card-game/build-cube] [--jobs N] tools/mutations/engine/*.txt
-// --build names the build folder whose compiler settings are reused. Mutants run N at a time
-// (default 3); each worker builds with its share of the CPUs. The test binary's DLLs and cmake
-// must be on PATH.
-//
-// Mutant files hold blocks like this; blank lines between blocks and '#' lines outside them are
-// skipped, as are '#' lines after a blank line at the end of a block (a comment before the next):
-//   === label
-//   @ file.cpp            (relative to card-game)
-//   <<<
-//   the exact text to replace (must occur once; may span lines)
-//   >>>
-//   the replacement (may be empty, to delete it)
 import { spawn } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
@@ -47,7 +26,6 @@ function parse(file) {
     const trim = (lines) => {
       for (;;) {
         while (lines.length && !lines.at(-1).trim()) lines.pop();
-        // '#' comment lines after a blank line belong between blocks, not to the replacement.
         let start = lines.length;
         while (start > 0 && lines[start - 1].startsWith("#")) --start;
         if (start === lines.length || start === 0 || lines[start - 1].trim()) break;
@@ -106,7 +84,6 @@ const work = mkdtempSync(join(tmpdir(), "engine-mutants-"));
 const workers = [];
 for (let i = 0; i < jobs; ++i) {
   const folder = join(work, `worker-${i}`);
-  // The sources only: skip build folders and git metadata.
   cpSync(source, folder, { recursive: true, filter: (path) =>
     !(/[\\/](build[^\\/]*|\.git)$/.test(path) && statSync(path).isDirectory()) });
   workers.push({ folder, build: join(folder, "build") });
@@ -116,19 +93,16 @@ async function rebuild(worker) {
   return run("cmake", ["--build", worker.build, "--", `-j${threads}`], worker.folder);
 }
 
-// After the baseline, a mutant stops at its first failing check (it is caught either way).
 let baselineDone = false;
 async function runTests(worker) {
   const env = baselineDone ? { ...process.env, CARD_TESTS_FAIL_FAST: "1" } : process.env;
   const { output } = await run(join(worker.build, exeName), [], worker.build, env);
   const summary = output.match(/(\d+) passed, (\d+) failed/g)?.at(-1);
-  // A mutated loader that refuses the real card data is caught before any test runs.
   if (!summary && /Could not load .*cards\.db/.test(output)) return { kind: "failed", detail: "loader rejected the card data" };
   if (!summary) return { kind: "crashed", detail: "no summary" };
   return { kind: / 0 failed/.test(summary) ? "passed" : "failed", detail: summary };
 }
 
-// Configure and build every snapshot, and check that the unmutated engine passes.
 await Promise.all(workers.map(async (worker) => {
   const configure = await run("cmake", ["-S", worker.folder, "-B", worker.build, "-G", setting("CMAKE_GENERATOR") ?? "Ninja",
     `-DCMAKE_BUILD_TYPE=${setting("CMAKE_BUILD_TYPE") ?? "Release"}`,
@@ -170,7 +144,6 @@ async function attempt(worker, mutant) {
   } catch {
     return { kind: "broken", detail: `no file ${mutant.file}` };
   }
-  // Match whatever line endings the file uses.
   const eol = original.includes("\r\n") ? "\r\n" : "\n";
   const from = mutant.from.replaceAll("\n", eol), to = mutant.to.replaceAll("\n", eol);
   const count = original.split(from).length - 1;
@@ -178,9 +151,6 @@ async function attempt(worker, mutant) {
   writeFileSync(path, original.replace(from, () => to));
   try {
     let built = await rebuild(worker);
-    // On Windows a freshly linked test binary can stay locked for a moment (virus scanning, a
-    // test process still exiting), which fails the next link under load. Retry once before
-    // calling the mutant broken.
     if (built.status !== 0) {
       await new Promise((done) => setTimeout(done, 2000));
       built = await rebuild(worker);

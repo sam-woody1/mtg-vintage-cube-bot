@@ -141,7 +141,7 @@
 === previous target always nothing
 @ resolution.cpp
 <<<
-            if (!progress.previous_target) continue;   // "it" was illegal or never chosen: nothing happens
+            if (!progress.previous_target) continue;
 >>>
             continue;
 

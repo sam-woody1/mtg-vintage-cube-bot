@@ -1,4 +1,3 @@
-# Stage 2 parts 1 and 2: target filters and library search. "label | SQL" per line.
 strip mine any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1545
 strip mine no sacrifice | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=1545
 wasteland hits basics | UPDATE card_effects SET target_filter='land' WHERE card_id=1550
@@ -27,7 +26,6 @@ mystical no sorcery | UPDATE card_effects SET search_filter='instant' WHERE card
 spellseeker mv 3 | UPDATE card_effects SET search_filter='instant mv<=3|sorcery mv<=3' WHERE card_id=1077
 spellseeker not optional | UPDATE card_effects SET optional=NULL WHERE card_id=1077
 trinket mv 2 | UPDATE card_effects SET search_filter='artifact mv<=2' WHERE card_id=1079
-# Dropping the Land type or adding a 'basic land' filter keeps the same meaning (only lands are basic).
 scientist any land | UPDATE card_effects SET search_supertype=NULL WHERE card_id=1265
 lorien any land | UPDATE card_effects SET search_subtype=NULL, search_type='Land' WHERE card_id=1123
 lorien draws 2 | UPDATE card_effects SET amount=2 WHERE card_id=1123 AND event='cast'

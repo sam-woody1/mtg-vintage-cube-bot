@@ -70,7 +70,9 @@ std::vector<std::vector<int>> mode_choices(const card::mode_rule* rule, std::siz
                 result.push_back(pick);
                 return;
             }
-            for (int mode = from; mode <= rule->count; ++mode) {
+            const int remaining = k - static_cast<int>(pick.size()) - 1;
+            const int last = rule->repeatable ? rule->count : rule->count - remaining;
+            for (int mode = from; mode <= last && result.size() < limit; ++mode) {
                 pick.push_back(mode);
                 extend(rule->repeatable ? mode : mode + 1);
                 pick.pop_back();

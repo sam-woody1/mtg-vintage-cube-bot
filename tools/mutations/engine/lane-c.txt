@@ -29,9 +29,8 @@
 === exile instead lasts past the turn
 @ battle.cpp
 <<<
-    b.exile_if_dies.clear();   // "this turn" ends
+    b.exile_if_dies.clear();
 >>>
-    // "this turn" ends
 
 === counter cost not checked
 @ mana_abilities.cpp
@@ -88,9 +87,9 @@
 === per-player count ignores converge
 @ resolution.cpp
 <<<
-                    : instruction.amount_is_colors_spent ? entry.colors_spent   // converge
+                    : instruction.amount_is_colors_spent ? entry.colors_spent
 >>>
-                    : instruction.amount_is_colors_spent ? 1   // converge
+                    : instruction.amount_is_colors_spent ? 1
 
 === explore land stays on top
 @ resolution.cpp
@@ -102,9 +101,9 @@
 === explore land not revealed
 @ resolution.cpp
 <<<
-                    remember(owner.hand_seen_by_opponent, *in_hand);   // it was revealed
+                    remember(owner.hand_seen_by_opponent, *in_hand);
 >>>
-                    (void)in_hand;   // it was revealed
+                    (void)in_hand;
 
 === explore land gets counter
 @ resolution.cpp
@@ -232,9 +231,9 @@
 === sunburst ignored on entering
 @ zones.cpp
 <<<
-            if (to.colors_spent > 0)   // sunburst
+            if (to.colors_spent > 0)
 >>>
-            if (to.colors_spent > 99)   // sunburst
+            if (to.colors_spent > 99)
 
 === sunburst one counter
 @ zones.cpp

@@ -2,6 +2,7 @@
 #include "battle.h"
 #include "static_abilities.h"
 #include "effects.h"
+#include "move_starts.h"
 #include "zones.h"
 #include "triggers.h"
 #include "continuous_effects.h"
@@ -33,16 +34,30 @@ bool unrevealed_miracle(const stack_entry& entry) {
     });
 }
 
-namespace {
-bool can_be_put_on_stack(const Battle& b, const stack_entry& entry) {
-    for (const auto& modes : mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index), 96, entry.x))
-        if (has_legal_targets(b, targets_needed(entry.source, entry.event, entry.ability_index,
-                                                entry.source_object_id, modes, engine_detail::counted_targets(entry)),
-                              entry.controller))
-            return true;
-    return false;
+std::optional<std::vector<int>> engine_detail::first_trigger_modes(const Battle& b, const stack_entry& entry) {
+    const auto slots = counted_targets(entry);
+    const auto legal = [&](const std::vector<int>& modes) {
+        return has_legal_targets(b, targets_needed(entry.source, entry.event, entry.ability_index,
+                                                   entry.source_object_id, modes, slots), entry.controller);
+    };
+    const auto* rule = mode_rule_of(entry.source, entry.event, entry.ability_index);
+    std::vector<int> chosen;
+    if (!rule || rule->choose_min == 0) {
+        if (!legal(chosen)) return std::nullopt;
+        return chosen;
+    }
+    if (rule->choose_min > rule->choose_max || (rule->max_is_x && entry.x < rule->choose_min)) return std::nullopt;
+    int needed = rule->repeatable ? 1 : rule->choose_min;
+    for (int mode = 1; mode <= rule->count - needed + 1; ++mode) {
+        if (!legal({mode})) continue;
+        if (rule->repeatable) return std::vector<int>(rule->choose_min, mode);
+        chosen.push_back(mode);
+        if (--needed == 0) return chosen;
+    }
+    return std::nullopt;
 }
 
+namespace {
 void place_trigger(Battle& b, std::size_t index, std::vector<stack_target> targets, bool placed = true) {
     auto& pending = b.priority.pending;
     pending[index].targets = std::move(targets);
@@ -53,7 +68,7 @@ void place_trigger(Battle& b, std::size_t index, std::vector<stack_target> targe
     pending.erase(pending.begin() + index);
     if (pending.empty() || pending.front().placing_round == round) return;
     pending.erase(std::remove_if(pending.begin(), pending.end(),
-                                 [&](const stack_entry& entry) { return !can_be_put_on_stack(b, entry); }),
+                                 [&](const stack_entry& entry) { return !engine_detail::first_trigger_modes(b, entry); }),
                   pending.end());
     std::stable_partition(pending.begin(), pending.end(),
                           [&](const stack_entry& entry) { return entry.controller == b.active_player; });
@@ -254,7 +269,7 @@ void engine_detail::grant_priority(Battle& b, int player) {
         if (b.step == turn_step::game_over || pending_game_event(b)) return;
         const auto waiting = pending.size();
         pending.erase(std::remove_if(pending.begin(), pending.end(), [&](const stack_entry& entry) {
-            return !can_be_put_on_stack(b, entry);
+            return !first_trigger_modes(b, entry);
         }), pending.end());
         if (pending.size() == waiting) break;
     }

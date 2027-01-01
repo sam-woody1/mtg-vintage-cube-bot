@@ -25,7 +25,7 @@ Entry and death triggers are collected through this module. The terminal
 game state retains cards still on the stack.
 
 `zone_replacements.cpp` evaluates supported replacements before a move commits.
-`zone_triggers.cpp` handles committed arrivals and departures.
+`zones.cpp` handles committed arrivals and departures.
 
 cards.db-> cards.h->cards.cpp contain the card library, creates card object, card types, taking cards from the db and making game objects 
 
@@ -200,7 +200,7 @@ Hands have four more actions:
 A discard with a real choice pauses resolution. `hand_choice_for` shows the
 chooser the hand with eligible cards marked, and `choose_hand_cards` or a
 `hand_choice_action` takes exactly `count` of them. `known_hand_cards` lists the
-cards in the opponent's hand that a player has seen.
+cards the viewer can still identify in the opponent's hand.
 
 "You may" instructions set `optional` to `1` on their `card_effects` row. As the
 instruction resolves, its controller gets `decision_kind::optional_choice`:
@@ -233,7 +233,7 @@ A chosen creature, permanent, spell, graveyard or exile target can carry a
 and match when any one does, and the space-separated terms of an alternative
 must all hold. Terms cover card types, supertypes and colors (each also with
 `non`), bounds on mana value, power, toughness and their total, controller and
-tapped state. `cards.sql` lists the exact terms. `targets_needed` returns a
+tapped state. See `parse_target_filter` in [cards.cpp](cards.cpp) for the exact terms. `targets_needed` returns a
 `target_spec` (kind plus filter) per target, and the filter is checked when
 targets are chosen and again on resolution. Permanents use their current
 characteristics, and cards elsewhere use their printed ones. A spell's colors
@@ -319,11 +319,12 @@ that replay reaches the same result. The pilot is a deterministic test driver.
 
 ## What one player may see
 
-`view_for(b, viewer)` in `player_view.h` returns a `player_view`: a copy of everything that player may know,
-and nothing else. Build a model's or bot's observation from it, never from `Battle`, which holds both hands and
-libraries.
+`view_for(b, viewer)` in `player_view.h` returns a `player_view` filtered for that seat. Build observations
+from this view. The full `Battle` holds both hands and libraries.
 
-- Your hand in full; the opponent's hand size and the cards you are sure are in it.
+- Your hand in full, the opponent's hand size and the cards you are sure are in it.
+  After a hidden return or foretell, `previous_hand_names` records previously seen names with duplicates.
+  `previous_hand_min_remaining` is the minimum number of those copies still in hand.
 - Both libraries' sizes, the cards whose place you know, and the names of your own cards you can't place, sorted.
 - Permanents as every effect leaves them, the stack, graveyards, exile (a card that is face down to you has no
   name), lasting effects, and this turn's counts.
@@ -331,12 +332,14 @@ libraries.
 
 Pick the action from `legal_game_actions(b, viewer)`: object IDs are the same in both. Don't feed a model the
 actions' request IDs, which count questions the opponent was asked. `format_player_view` writes a view as text.
-The engine has no turn limit; a game ends when a player wins or it is a draw. A loop in which neither player ever has a
-choice is a draw (rule 104.4b). If a position comes up again after very many actions in a turn, the choice that led around
-is no longer legal (`endless_loops.h`). A loop that changes something goes on, so a harness still needs a move limit.
+The engine detects repeated positions within a turn. Forced repetitions can end in a draw, and avoidable
+ones can rule out the choice that repeated the position. Set a per-game decision limit for training.
+See [known limits](../docs/rules-audit.md#known-limits) for the cases that can keep going.
 
-A player who owns Corpse Dance or Shallow Grave, or has seen one, chooses the order of creature cards put into their
-graveyard together (`graveyard_order.h`). The opponent's view doesn't show that question.
+Set `game_setup::always_order_graveyard` or `Battle::always_order_graveyard` to let players order differently
+named nontoken creature cards put into their graveyard together, even if they gain access to Corpse Dance or
+Shallow Grave later. The default for existing replays asks only when the owner has or knows of such a card.
+The opponent's view hides the prompt.
 
 ## Legal actions and fuzzing
 
@@ -346,28 +349,30 @@ or declining where that is legal. Where the space is too large (targets, X, subs
 attacks, blocks and library arrangements) a sample spread evenly over it is listed, the same for both
 seats, up to the caps in `legal_action_caps`, which lists every limit.
 
-Nothing is left out by a `move_builder` (`move_builder.h`). It asks for one part of a move at a time (which card, its
-modes, X, targets, costs, how the mana is made and spent; which creature blocks what; the order of cards) and offers
-every choice that can still end in a legal move. Use it where a bot must be able to make any legal move:
+Use [`move_builder`](move_builder.h) to choose parts of a move individually, including targets, mana payments,
+blockers and card order. Large payments are split into colour ranges and large mode sets into individual modes.
+`selected()` gives the choices made so far, excluding forced steps. Each completed action is validated.
+See [remaining limits](../docs/rules-audit.md#known-limits).
 
     move_builder build(b);
     while (!build.finished()) build.choose(pick_one_of(build.options()));
     apply_game_action(b, build.action());
 
 Mana can be made while a spell or ability is being paid for (`cost_choice::mana`), after its targets are chosen. The
-builder uses that; `legal_game_actions` lists mana abilities as actions of their own and pays from the pool.
-Lists and builder agree: at one decision in `--compare N`, `fuzz_games` checks that every listed action can be built.
+builder supports this. `legal_game_actions` lists mana abilities separately and pays from the pool.
+With `--compare N`, `fuzz_games` samples about one in N decisions and checks whether the builder can reach
+each listed result. This check disables mana generation during payment and skips searches over 1,500 moves.
 
 `format_game_action` and `parse_game_action` write an action as one line of text.
 
 `fuzz_games` plays seeded games between random policies with random 40-card decks of the
 playable cube cards and basic lands. From the build directory:
 
-    fuzz_games --games 500 --first 0 --out fuzz           # seeds 1..500, uniform policy
-    fuzz_games --games 500 --policy kinds --out fuzz      # a kind of action first, then one of it
-    fuzz_games --games 500 --policy builder --out fuzz    # every move built step by step
+    fuzz_games --games 500 --first 0 --out fuzz
+    fuzz_games --games 500 --policy kinds --out fuzz
+    fuzz_games --games 500 --policy builder --out fuzz
     fuzz_games --games 500 --policy kinds --compare 10 --out fuzz
-    fuzz_games --replay fuzz/fail-123.txt                 # replay a failure
+    fuzz_games --replay fuzz/fail-123.txt
 
 It reports exceptions, crashes, hangs, decisions with no legal action, refused actions, stalled
 turns, broken invariants and logs that don't replay, and writes each failed game's seed, decks
@@ -420,15 +425,15 @@ can be edited while it runs.
 `node tools/mutate-engine-auto.mjs` makes a mutant of every condition in the engine sources and
 runs them all from one build, first on the rules audit suite and then on the engine tests.
 
-`rules_audit_tests` checks the engine against the Comprehensive Rules and every cube card's text
+`rules_audit_tests` checks the engine against the Comprehensive Rules and the original 552 cards
 (see [tests/rules_audit](tests/rules_audit/README.md)). CTest runs each of its groups as a test.
 
 The build defaults to Release with warnings on.
 
 ## Rules audit
 
-Every rule in the Comprehensive Rules and all 662 cube cards were compared with the engine in
-December 2026. [docs/rules-audit.md](../docs/rules-audit.md) has the findings, the fixes and the known
+The December 2026 audit covered the original 552 cards. The 110 later additions have separate
+implementation tests. [docs/rules-audit.md](../docs/rules-audit.md) has the findings, the fixes and the known
 limits, with one line of evidence for each [rule](../docs/rules-audit-rules.tsv) and each
 [card](../docs/rules-audit-cards.tsv).
 [Wizards Comprehensive Rules](https://media.wizards.com/2026/downloads/MagicCompRules%2020261106.pdf)

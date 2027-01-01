@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-// Card-row mutation testing: each mutation edits a scratch copy of cards.db, then the engine test
-// binary runs against it. A mutation is caught ("killed") when a test fails or the loader rejects
-// the database. A mutation that leaves every test passing is a survivor and fails this script.
-//
-// Usage: node tools/mutate-cards.mjs [--build card-game/build-cube] [--jobs N] [--auto] [tools/mutations/*.txt]
-// Mutations run N at a time (default: the number of logical CPUs), each worker in its own folder
-// with its own copy of the test binary and cards.db. Results print in list order.
-// Mutation files hold one mutation per line, "label | SQL"; blank lines and '#' comments are
-// skipped. The SQL may hold several statements. --auto also derives mutations from every cube
-// card (id >= 1000): each effect row deleted, each positive amount raised by one, each
-// activated or mana ability made to cost {1} more or to flip its tap cost. Survivors of --auto
-// can be equivalent mutants; review them. The test binary's DLLs must be on PATH.
-// --only LIST runs only the mutations whose labels are in LIST (a file of earlier SURVIVED lines).
-// A mutation the engine tests miss is tried on the rules audit suite too (rules_audit_tests).
 import { DatabaseSync } from "node:sqlite";
 import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -48,7 +34,6 @@ const audit = existsSync(resolve(build, auditName));
 const work = mkdtempSync(join(tmpdir(), "card-mutants-"));
 const pristine = join(work, "pristine.db");
 copyFileSync(resolve(build, "cards.db"), pristine);
-// One folder per worker: the tests write scratch databases beside cards.db.
 const workers = Array.from({ length: jobs }, (_, i) => {
   const folder = join(work, `worker-${i}`);
   mkdirSync(folder);
@@ -57,16 +42,13 @@ const workers = Array.from({ length: jobs }, (_, i) => {
   return folder;
 });
 
-let baselineDone = false;   // the baseline runs every test, in full
-// A mutant that names only cube cards (id 1000 and up) can only be seen by the cube card
-// tests; one that touches a fixture card, or names no card, needs the engine tests too.
+let baselineDone = false;
 function cubeOnly(sql) {
   const ids = [...sql.matchAll(/\b(?:card_)?id\s*(?:=|IN\s*\()\s*(\d+)/gi)].map((m) => Number(m[1]));
   return ids.length > 0 && ids.every((id) => id >= 1000);
 }
 function runTests(folder, sql = "") {
   return new Promise((done) => {
-    // Stop at the first failure; skip the engine tests when only cube rows changed.
     const env = !baselineDone ? process.env
       : { ...process.env, CARD_TESTS_FAIL_FAST: "1", ...(cubeOnly(sql) ? { CARD_TESTS_ONLY: "cube" } : {}) };
     const child = spawn(join(folder, exeName), [], { cwd: folder, env });
@@ -75,7 +57,6 @@ function runTests(folder, sql = "") {
     child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
     child.on("error", (error) => done({ kind: "crashed", detail: error.message }));
     child.on("close", (status) => {
-      // The summary is the test binary's last stdout line; stderr (failure detail) may come after it.
       const summary = stdout.match(/(\d+) passed, (\d+) failed\s*$/);
       if (summary) return done({ kind: Number(summary[2]) > 0 ? "failed" : "passed", detail: summary[0].trim() });
       if (/Could not load cards\.db/.test(stdout + stderr)) return done({ kind: "rejected", detail: "loader rejected the data" });
@@ -84,7 +65,6 @@ function runTests(folder, sql = "") {
   });
 }
 
-// The rules audit suite: exit 0 means every check passed, 1 that one failed.
 function runAudit(folder) {
   return new Promise((done) => {
     const child = spawn(join(folder, auditName), [], { cwd: folder, stdio: "ignore",
@@ -145,7 +125,6 @@ const groups = files.map((file) => [basename(file), readFileSync(file, "utf8").s
 if (auto) groups.push(["auto (cube card rows)", autoMutations()]);
 if (only) for (const group of groups) group[1] = group[1].filter(([label]) => only.has(label));
 
-// Applies one mutation to the worker's own cards.db. Returns why it is broken, or null.
 function prepare(folder, sql) {
   const path = join(folder, "cards.db");
   copyFileSync(pristine, path);
@@ -168,7 +147,6 @@ const queue = groups.flatMap(([group, mutations], g) => mutations.map(([label, s
 const results = new Array(queue.length);
 let survivors = 0, crashes = 0, broken = 0;
 let printed = 0, lastGroup = -1;
-// Prints finished results in list order, as soon as everything before them has finished.
 function flush() {
   while (printed < queue.length && results[printed]) {
     const { g, label } = queue[printed];

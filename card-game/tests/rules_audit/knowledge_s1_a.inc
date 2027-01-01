@@ -7,6 +7,50 @@ void run(D deck, D all) {
   std::string said[3];
   for (int w = 0; w < 3; ++w) S("Probe my hand, then I Brainstorm: which two went back is hidden", std::cout << " world " << w << "\n"; lands(g, 0, 3); g.lib(1, "Ponder"); g.lib(1, "Preordain"); g.lib(1, "Opt"[0] == 'x' ? "" : "Sol Ring"); inh(g, 1, "Counterspell"); inh(g, 1, "Lightning Bolt"); g.play(0, "Gitaxian Probe", {pl(1)}); g.drive(); EXPECT("probe", kh(g, 0), "Counterspell,Lightning Bolt,"); g.prefer = put(g, w == 0 ? std::set<std::string>{"Counterspell", "Lightning Bolt"} : w == 1 ? std::set<std::string>{"Ponder", "Preordain"} : std::set<std::string>{"Counterspell", "Ponder"}); EXPECT("bs", g.play(1, "Brainstorm"), true); g.drive(); said[w] = kh(g, 0); std::cout << "   P0 is told: " << said[w] << " library " << kl(g, 0, 1) << "\n";)
   EXPECT("Brainstorm worlds look alike to the opponent", said[0] == said[1] && said[1] == said[2], true);
+  for (int choice = 0; choice < 3; ++choice) S("An unseen return preserves the same evidence for every choice",
+      const int swamp = inh(g, 1, "Swamp"), first = inh(g, 1, "Island"), second = inh(g, 1, "Island");
+      reveal_hand(g.b, 0, 1);
+      const int other = inh(g, 1, "Sol Ring");
+      const int returned[] = {swamp, first, other};
+      move_card(g.b, returned[choice], {zone::library});
+      const auto view = view_for(g.b, 0).players[1];
+      const VS names = {"Island", "Island", "Swamp"};
+      EXPECT("previous copies, sorted", view.previous_hand_names == names, true);
+      EXPECT("at least two remain", view.previous_hand_min_remaining, 2);
+      EXPECT("uncertain copies have no hand objects", view.hand.empty(), true);
+      EXPECT("only the viewer gets this memory", view_for(g.b, 1).players[1].previous_hand_names.empty(), true);
+      move_card(g.b, second, {zone::library});
+      EXPECT("another hidden return", view_for(g.b, 0).players[1].previous_hand_min_remaining, 1);
+      reveal_hand(g.b, 0, 1);
+      const auto refreshed = view_for(g.b, 0).players[1];
+      EXPECT("a full reveal replaces previous evidence", refreshed.previous_hand_names.empty(), true);
+      EXPECT("current hand is known again", int(refreshed.hand.size()), 2);
+  )
+  for (int copy = 0; copy < 2; ++copy) S("Foretelling a seen or unseen copy gives the same information",
+      const int seen_card = inh(g, 0, "Delayed Blast Fireball");
+      inh(g, 0, "Island");
+      reveal_hand(g.b, 1, 0);
+      const int unseen_card = inh(g, 0, "Delayed Blast Fireball");
+      turn_of(g, 0);
+      g.b.players[0].mana = lots();
+      EXPECT("foretell", apply_game_action(g.b, {0, plot_action{copy ? seen_card : unseen_card}}), true);
+      const auto view = view_for(g.b, 1);
+      const VS names = {"Delayed Blast Fireball", "Island"};
+      EXPECT("face down in exile", !view.exile.empty() && view.exile.back().name.empty(), true);
+      EXPECT("no confirmed object", view.players[0].hand.empty(), true);
+      EXPECT("same remembered cards", view.players[0].previous_hand_names == names, true);
+      EXPECT("one or more remain", view.players[0].previous_hand_min_remaining, 1);
+  )
+  S("Public departures and an empty hand",
+      const int first = inh(g, 1, "Island"), second = inh(g, 1, "Swamp");
+      reveal_hand(g.b, 0, 1);
+      const int other = inh(g, 1, "Sol Ring");
+      move_card(g.b, first, {zone::library});
+      move_card(g.b, other, {zone::graveyard});
+      EXPECT("a different name cannot reduce the bound", view_for(g.b, 0).players[1].previous_hand_min_remaining, 1);
+      move_card(g.b, second, {zone::graveyard});
+      EXPECT("empty hand clears earlier names", view_for(g.b, 0).players[1].previous_hand_names.empty(), true);
+  )
   for (int w = 0; w < 2; ++w) S("the same with Jace, the Mind Sculptor 0", lands(g, 0, 3); for (auto n : {"Ponder", "Preordain", "Sol Ring"}) g.lib(1, n); inh(g, 1, "Counterspell"); inh(g, 1, "Lightning Bolt"); g.play(0, "Gitaxian Probe", {pl(1)}); g.drive(); const int j = wal(g, 1, "Jace, the Mind Sculptor", 3); turn_of(g, 1); g.b.step = turn_step::main1; g.prefer = put(g, w ? std::set<std::string>{"Ponder", "Preordain"} : std::set<std::string>{"Counterspell", "Lightning Bolt"}); bool ok = false; for (int i = 1; i < 5 && !ok; ++i) { G h = g; h.act(1, j, i); h.drive(); if (h.hand(1) == 3) ok = g.act(1, j, i); } EXPECT("act", ok, true); g.drive(); said[w] = kh(g, 0); std::cout << "   P0 is told: " << said[w] << "\n";)
   EXPECT("Jace worlds", said[0] == said[1], true);
   for (int w = 0; w < 2; ++w) S("a seen Island and an unseen one: which is played can't be told", const int a = inh(g, 1, "Island"); g.play(0, "Gitaxian Probe", {pl(1)}); g.drive(); const int c = inh(g, 1, "Island"); turn_of(g, 1); g.b.step = turn_step::main1; EXPECT("play", g.cast_id(1, w ? c : a), true); g.drive(); said[w] = kh(g, 0); std::cout << "   P0 is told: " << said[w] << "\n";)

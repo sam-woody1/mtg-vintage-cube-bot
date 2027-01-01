@@ -84,7 +84,7 @@ rule	status	evidence
 104.3k	NA	multiplayer/variant/tournament rule; engine is two-player only
 104.4	DEF	introduction
 104.4a	OK	winner -2: probe r1_start (Wheel, both libraries empty), r1_last2 (life+life, poison+life)
-104.4b	FIXED	endless_loops.cpp: a repeated position with every step between forced is a draw; loops that change something each round are not found
+104.4b	FIXED	Detected forced repeats within a turn are draws. Forced loops that only increase life, mana, energy, experience or +1/+1 counters can also draw after 50 detected rounds (endless_loops.cpp, exact_rules_tests.cpp).
 104.4c	NA	no cube card draws the game (grep)
 104.4d	NA	multiplayer/variant/tournament rule; engine is two-player only
 104.4e	NA	multiplayer/variant/tournament rule; engine is two-player only
@@ -145,7 +145,7 @@ rule	status	evidence
 107.3b	OK	free cast X only 0 (Citadel): probe r1_x
 107.3c	DEF	X defined by text / special-action costs
 107.3d	DEF	X defined by text / special-action costs
-107.3e	FIXED	r1-5: Mana Drain reads the X spell's mana value with X=0; Thor reads it right
+107.3e	FIXED	Mana Drain uses the chosen X when reading a spell's mana value on the stack (r1-5, resolution.cpp, target_mana_value).
 107.3f	OK	X from text (Stock Up style counts): tests
 107.3g	OK	X=0 off the stack: probe r1_x
 107.3h	NA	no "pay its mana cost" with X reachable except Flash: X is 0 there
@@ -153,7 +153,7 @@ rule	status	evidence
 107.3j	OK	activation X kept on stack_entry::x; code read
 107.3k	OK	activation X kept on stack_entry::x; code read
 107.3m	OK	Ballista enters with X counters: probe r1_x
-107.3n	FIXED	r1-5 (delayed trigger amount is captured, but from the wrong value)
+107.3n	FIXED	Mana Drain targeting Jacked Rabbit with X = 3 gives five colorless mana in the next main phase (r1-5, c1_a).
 107.3p	NA	no Y (grep)
 107.4	OK	mana_cost parsing; {C} needs colourless: probe r1_costs (Mycospawn)
 107.4a	OK	mana_cost parsing; {C} needs colourless: probe r1_costs (Mycospawn)
@@ -161,7 +161,7 @@ rule	status	evidence
 107.4c	OK	mana_cost parsing; {C} needs colourless: probe r1_costs (Mycospawn)
 107.4d	OK	mana_cost parsing; {C} needs colourless: probe r1_costs (Mycospawn)
 107.4e	OK	hybrid: probe r1_x
-107.4f	FIXED	r1-13: right when casting (r1_costs), life can't be used in a payment during resolution (Flash + Metamorph)
+107.4f	FIXED	Phyrexian mana can be paid with life during resolution, including Flash's reduced payment for Phyrexian Metamorph (r1-13, r1_lki, mana_payment.cpp).
 107.4g	NA	no {H} text (grep)
 107.4h	NA	no {S} (grep)
 107.5	OK	summoning sickness and tap costs: probe r1_lands
@@ -243,7 +243,7 @@ rule	status	evidence
 111.3	OK	token_tests.cpp; owner = creator zones.cpp:545
 111.4	OK	token_tests.cpp; owner = creator zones.cpp:545
 111.5	NA	no "can't enter" static hits a token (Containment Priest is nontoken)
-111.6	FIXED	r1-1: a token copy skips the "as this enters" choices of the copied card
+111.6	FIXED	A token copy of Phyrexian Revoker asks its controller to name a card as it enters (r1-1, r4_replace1 I1).
 111.7	OK	probe r1_draw (Upheaval)
 111.8	OK	code read zones.cpp move of a token
 111.9	OK	legendary tokens carry the supertype
@@ -252,7 +252,7 @@ rule	status	evidence
 112.1b	DEF	stack_entry kinds
 112.2	OK	physical_card owner; copies owned by controller
 112.2a	OK	physical_card owner; copies owned by controller
-112.3	FIXED	r1-8: Life cast from a graveyard keeps the whole split card's colours and mana value
+112.3	FIXED	Life cast from a graveyard under Yawgmoth's Will has mana value 1 on the stack (r1-8, r1_faces, c2_k).
 112.4	OK	spell characteristics from entry.source, or whole card per face (see r1-8 for a split card outside the hand)
 113.1	DEF	ability categories; mapped to effects/activated/triggered/static rows
 113.10	OK	grants and "loses all abilities": probe r1_misc (Oko)
@@ -292,7 +292,7 @@ rule	status	evidence
 113.6n	NA	no such text (grep)
 113.6p	OK	emblems: probe r1_life (Dellian)
 113.7	DEF	source
-113.7a	FIXED	r1-10: abilities do survive their source (r1_misc) but lifelink of a source that left is read from its printed keywords
+113.7a	FIXED	Walking Ballista's ability uses its last known lifelink after it leaves the battlefield (r1-10, r1_lki, damage.cpp).
 113.8	OK	activator/controller kept on entry
 113.9	OK	counter spell filters exclude abilities: targets.cpp
 114.1	OK	emblem_spellcount_tests.cpp; probe r1_life
@@ -345,7 +345,7 @@ rule	status	evidence
 117.1a	OK	timing: probe r1_priority; Teferi: sorcery timing
 117.1b	OK	timing: probe r1_priority; Teferi: sorcery timing
 117.1c	OK	timing: probe r1_priority; Teferi: sorcery timing
-117.1d	FIXED	tests/rules_gaps_tests.cpp (mana is made first, but the cost is locked in as if it were made during the cast)
+117.1d	FIXED	Mana abilities can be used during payment. Lion's Eye Diamond still needs priority (exact_rules_tests.cpp, test_mana_while_casting).
 117.2	DEF	automatic things; covered by 117.5
 117.2a	DEF	automatic things; covered by 117.5
 117.2b	DEF	automatic things; covered by 117.5
@@ -372,7 +372,7 @@ rule	status	evidence
 118.13b	FIXED	r1-13
 118.13c	NA	no special action with such a cost
 118.14	OK	Black Widow is the only card; code read casting_permissions.cpp, not probed
-118.2	FIXED	tests/rules_gaps_tests.cpp (mana is made first, but the cost is locked in as if it were made during the cast)
+118.2	FIXED	Emry's cost stays locked when Lotus Petal is sacrificed for mana during casting (exact_rules_tests.cpp). The separate mana action is covered by rules_gaps_tests.cpp.
 118.3	OK	probe r1_costs, r1_x (life, partial payment refused)
 118.3a	OK	probe r1_costs, r1_x (life, partial payment refused)
 118.3b	OK	probe r1_costs, r1_x (life, partial payment refused)
@@ -395,7 +395,7 @@ rule	status	evidence
 118.8b	OK	kicker, squad, sacrifice costs: probe r1_costs, sacrifice_cost_tests.cpp; mana value unchanged
 118.8c	OK	kicker, squad, sacrifice costs: probe r1_costs, sacrifice_cost_tests.cpp; mana value unchanged
 118.8d	OK	kicker, squad, sacrifice costs: probe r1_costs, sacrifice_cost_tests.cpp; mana value unchanged
-118.9	FIXED	r1-12: Lurrus/Serra Paragon permissions refuse alternative costs that the rule allows (dash, bestow)
+118.9	FIXED	Lurrus allows Ragavan's dash cost and Springheart Nantuko's bestow cost when casting from the graveyard (r1-12, r1_faces, grids_i6_c).
 118.9a	OK	one cost option; probe r1_costs
 118.9b	OK	one cost option; probe r1_costs
 118.9c	OK	one cost option; probe r1_costs
@@ -416,7 +416,7 @@ rule	status	evidence
 119.6	OK	probe r1_life
 119.7	OK	Screaming Nemesis / no-gain flag; code read player_gains_life
 119.8	NA	no "can't lose life" (grep)
-119.9	FIXED	r1-11: one source hitting several recipients raises several gain events
+119.9	FIXED	Simultaneous lifelink damage to multiple recipients produces one life gain per source (r1-11, r1_life, damage.cpp).
 120.1	OK	damage.cpp; Vehicle that is no creature not damaged; probe r1_life
 120.10	OK	note_damaged, damage triggers: damage.cpp:64, Jitte/Nemesis tests
 120.1a	OK	damage.cpp; Vehicle that is no creature not damaged; probe r1_life
@@ -457,7 +457,7 @@ rule	status	evidence
 121.6b	OK	Hullbreacher, also with an empty library: probe r1_draw
 121.6c	NA	no replaced draw with an action on the card
 121.7	OK	draw_replacement_tests.cpp
-121.8	FIXED	tests/rules_gaps_tests.cpp (mana is made first, but the cost is locked in as if it were made during the cast)
+121.8	FIXED	Sacrificing Chromatic Star to pay for Dark Ritual puts its draw trigger above the spell. The card is drawn when the trigger resolves (exact_rules_tests.cpp).
 121.9	OK	miracle (Metamorphosis Fanatic): first draw of the turn only: probe r1_begin
 122.1	OK	counters map, keyword counters: probe r1_lki (lifelink counter)
 122.1a	OK	counters map, keyword counters: probe r1_lki (lifelink counter)
@@ -517,13 +517,13 @@ rule	status	evidence
 201.3a	NA	no interchangeable names in the cube list
 201.3b	NA	no interchangeable names in the cube list
 201.3c	NA	no interchangeable names in the cube list
-201.4	FIXED	r1-3: only names in both decks are offered, which shows hidden cards
+201.4	FIXED	nameable_cards uses Battle::name_pool when set and otherwise draws from cards known to the chooser. Swapping unseen opponent cards leaves the choices unchanged (r1-3, r1_name).
 201.4a	OK	nonland filter: probe r1_name
-201.4b	OK	card_names_in_game considers both halves/faces: probe r1_name
+201.4b	OK	nameable_cards considers both halves of a split card (zone_replacements.cpp).
 201.4c	NA	no flip/meld cards
-201.4d	OK	card_names_in_game considers both halves/faces: probe r1_name
+201.4d	OK	nameable_cards considers both faces of a double-faced card (zone_replacements.cpp, r1_name).
 201.4e	NA	no flip/meld cards
-201.4f	FIXED	r1-3: adventure names (Petty Theft) are not offered
+201.4f	FIXED	nameable_cards checks the Adventure name as well as the main card name (r1-3, zone_replacements.cpp).
 201.4g	NA	as 201.3
 201.5	OK	"this object" by id; granted abilities by host: code read
 201.5a	OK	"this object" by id; granted abilities by host: code read
@@ -633,7 +633,7 @@ rule	status	evidence
 301.2	OK	probe r1_priority; artifact cast/resolve
 301.3	OK	probe r1_priority; artifact cast/resolve
 301.4	OK	probe r1_priority; artifact cast/resolve
-301.5	FIXED	r1-9: Equipment is not checked against protection
+301.5	FIXED	Equipment detaches if the creature has protection from it (r1-9, state_actions.cpp).
 301.5a	OK	equipment_tests.cpp
 301.5b	OK	equipment_tests.cpp
 301.5c	FIXED	r1-9 (creature Equipment unattaches: right, probe r1_misc)
@@ -796,7 +796,7 @@ rule	status	evidence
 400.11b	FIXED	tests/companion_tests.cpp
 400.11c	FIXED	tests/companion_tests.cpp
 400.12	OK	Timetwister: probe r1_start
-400.2	FIXED	r1-3 (hidden cards shown through the name choice); other views right: probe r1_hidden
+400.2	FIXED	Unseen opposing cards do not change the name choices (r1-3, r1_name). Other views checked by r1_hidden.
 400.3	OK	owner's zone: probe r1_zone
 400.4	DEF	introduction
 400.4a	OK	probe r1_zone
@@ -811,9 +811,9 @@ rule	status	evidence
 400.7e	OK	dies triggers find the graveyard card: probe r1_zone (persist)
 400.7f	OK	dies triggers find the graveyard card: probe r1_zone (persist)
 400.7g	OK	casting permissions follow to the stack: casting_permissions.cpp; probe r1_hidden
-400.7h	FIXED	r1-4: a permission to cast a card doesn't reach its adventure, split or back face
+400.7h	FIXED	Casting permissions can reach Adventures, split halves and modal back faces (r1-4, c1_b, c2_a).
 400.7i	OK	casting permissions follow to the stack: casting_permissions.cpp; probe r1_hidden
-400.7j	FIXED	r1-2 (put creature is lost when its entry pauses: Animate Dead, Necromancy)
+400.7j	FIXED	Animate Dead and Necromancy attach to the returned True-Name Nemesis after its controller chooses a player (r1-2, found.inc).
 400.7k	NA	no madness (grep)
 400.7m	NA	no stickers
 400.8	OK	no exile-from-exile path; code read
@@ -827,7 +827,7 @@ rule	status	evidence
 401.7	OK	Teferi -3: probe r1_zone
 402.1	DEF	hand
 402.2	OK	cleanup discard to 7: probe r1_draw
-402.3	FIXED	r1-3; also r1-15 (a revealed or public card that goes to a hand is not recorded as known)
+402.3	FIXED	Known cards entering a hand are recorded in hand_seen_by_opponent. The viewer sees only cards still known (r1-3, r1-15, zones.cpp, hand_choice.cpp).
 403.1	DEF	battlefield
 403.2	DEF	battlefield
 403.3	DEF	battlefield
@@ -835,7 +835,7 @@ rule	status	evidence
 403.5	DEF	history
 404.1	OK	graveyard order kept
 404.2	OK	graveyard order kept
-404.3	FIXED	the owner orders two or more different creature cards put there together, if they have or know of Corpse Dance or Shallow Grave, the only cards that look at the order; the opponent is not shown that they were asked (tests/exact_rules_tests.cpp)
+404.3	FIXED	always_order_graveyard lets the owner order different creature cards put there together before learning of a reanimation spell. Legacy replays ask only if that spell is known (tests/zone_tests.cpp, tests/exact_rules_tests.cpp).
 405.1	OK	stack: probe r1_priority
 405.2	OK	stack: probe r1_priority
 405.3	OK	stack: probe r1_priority
@@ -852,8 +852,8 @@ rule	status	evidence
 405.6h	NA	multiplayer/variant/tournament rule; engine is two-player only
 406.1	DEF	exile
 406.2	DEF	exile
-406.3	FIXED	r1-16: Headliner Scarlett exiles face up; Memory Jar and Shelldock Isle hide the card (probe r1_hidden) but its exiler can't look
-406.3a	FIXED	r1-14: a hideaway land card is never offered
+406.3	FIXED	Headliner Scarlett exiles face down. The player allowed to look retains access after the turn ends or Shelldock Isle leaves (r1-16, r1_facedown, knowledge_s1_a).
+406.3a	FIXED	Shelldock Isle can play a hidden land on its controller's turn if a land play remains (r1-14, layers_f, grids_i6_f).
 406.3b	NA	no such permission (grep)
 406.4	OK	object IDs keep piles apart
 406.5	OK	linked exile: probe r1_misc (Tidehollow Sculler, Portable Hole)
@@ -936,7 +936,7 @@ rule	status	evidence
 507.2	OK	enter_step
 508.1	OK	r2_misc: an illegal declaration changes nothing
 508.1a	OK	can_attack; r2_cards (Celestial Colonnade)
-508.1b	FIXED	r2-6: declare_attackers accepts mixed targets, legal_game_actions never lists them
+508.1b	FIXED	legal_game_actions includes attacks split between the player and planeswalkers, subject to attack_sets. The listing test checks all nine choices for two attackers and Jace (r2-6, listing.inc).
 508.1c	OK	defender, must-attack-player; r2_misc, r2_legal
 508.1d	OK	r2_combat, r2_legal: Rabblemaster, Ursine Monstrosity
 508.1e	NA	no banding
@@ -999,7 +999,7 @@ rule	status	evidence
 510.1	LIMIT	only the attacker ever has a choice (a creature blocks one attacker), so announcing order cannot matter
 510.1a	OK	r2_model, r2_misc (0 power), r2_cards (Plagon: toughness)
 510.1b	OK	r2_combat
-510.1c	FIXED	r2-6: assign_combat_damage follows the rule (r2_combat, r2_model); legal_game_actions still lists lethal damage in block order only
+510.1c	FIXED	legal_actions.cpp lists multiple damage splits, including all damage to any one blocker, subject to damage_splits and damage_sets. assign_combat_damage validates the assignment (r2-6, r2_combat, r2_model).
 510.1d	OK	r2_model
 510.1e	OK	assign_combat_damage; r2_cards 1/0/5 refused
 510.2	OK	r2_model; r2_sba lifelink at 1 life
@@ -1086,7 +1086,7 @@ rule	status	evidence
 603.2f	OK	miracle and discard triggers come from known zones; reading
 603.2g	OK	events are raised from what happened, after replacements; reading
 603.2h	FIXED	r3-10
-603.3	FIXED	r3-6 (triggers of mana abilities are placed too early)
+603.3	FIXED	Chromatic Star's draw trigger goes above the spell it helped pay for (r3-6, exact_rules_tests.cpp).
 603.3a	OK	the entry keeps the controller it triggered under; reading
 603.3b	OK	APNAP and free order are right (r3_l Sheoldred, r3_r); what triggers while triggers are being put on the stack waits for the next round (stack_entry::placing_round)
 603.3c	OK	mode choice in choose_trigger, removed when no mode is legal; reading
@@ -1097,7 +1097,7 @@ rule	status	evidence
 603.6a	OK	r3_q, r3_k
 603.6b	OK	current_characteristics on arrival; reading
 603.6c	OK	r3_s Skullclamp, r3_k Vaultborn Tyrant
-603.6d	FIXED	r3-7 (tokens skip as-enters choices; enters tapped and with counters work: r3_b)
+603.6d	FIXED	Token copies make entry choices and can enter tapped with counters (r3-7, r4_replace1 I1-I2, r4_actions1 V).
 603.6e	NA	no cube Aura triggers on its enchanted permanent leaving (Oracle text read)
 603.7	OK	delayed_triggers; r3_o, r3_i
 603.7a	OK	pushed during resolution; reading
@@ -1161,7 +1161,7 @@ rule	status	evidence
 607.3	OK	r3_l Skyclave Apparition, two cards summed
 607.4	OK	reading
 607.5	OK	Metamorph copies keep links by object ID; reading
-607.5a	FIXED	r3-7: the choice is never made for tokens (an unmade choice is treated as undefined, which is right)
+607.5a	FIXED	A token copy of Phyrexian Revoker uses its own chosen name to stop Sol Ring's mana ability (r3-7, r4_replace1 I1).
 608.1	OK	pass_priority and resolve_top
 608.2	OK	resolve_top
 608.2a	OK	as 603.4: r3_h r3_u r3_v
@@ -1213,14 +1213,14 @@ rule	status	evidence
 610.5	NA	no static ability grants a one-shot ability to a spell as it is cast; not probed for Arena of Glory haste mana, which is a mana effect (checked against out/r4-cards.txt)
 611.1	DEF	definition or pointer to other rules
 611.2	DEF	definition or pointer to other rules
-611.2a	FIXED	r4-4: statics stay off after a while-source loss ends; end of turn, next turn and indefinite durations are right (r4_layers3 F, r4_actions3 K L)
+611.2a	FIXED	Adeline regains vigilance and her power-setting ability when The Wondrous Wasp leaves (r4-4, r4_layers1 D). Other durations are covered by r4_layers3 F and r4_actions3 K-L.
 611.2b	FIXED	r4-4: r4_layers1 D
 611.2c	OK	r4_layers2 R (Selfless Spirit, Toxic Deluge), r4_actions3 L
 611.2d	OK	code read, no probe: X is fixed on the effect when created
 611.2e	FIXED	r4-18: r4_vacuum
 611.2f	OK	code read, no probe: next-spell effects are kept on Battle, not on objects; not probed
 611.3	DEF	definition or pointer to other rules
-611.3a	FIXED	r4-11: condition reads printed types; other statics are live
+611.3a	FIXED	Control conditions use current characteristics. Nested evaluations fall back to the card definition to avoid recursion (r4-11, static_abilities.cpp, condition_holds).
 611.3b	OK	r4_layers3 D, r4_layers2 Q2
 611.3c	OK	r4_enter B
 611.3d	OK	code read, no probe: casting_permissions; Lurrus and Paragon not probed here
@@ -1243,34 +1243,34 @@ rule	status	evidence
 613.1c	NA	no layer 3 effect (checked against out/r4-cards.txt)
 613.1d	OK	r4_layers3 D, r4_layers2 L
 613.1e	OK	r4_layers3 H
-613.1f	FIXED	r4-2: keyword counters are treated as printed
+613.1f	FIXED	Keyword counters grant abilities in timestamp order, including counters placed after Oko removes abilities (r4-2, r4_layers1 C, continuous_effects.cpp).
 613.1g	DEF	definition or pointer to other rules
 613.2	OK	r4_layers3 K
 613.2a	OK	r4_layers3 J K
 613.2b	OK	r4_actions2 K
-613.2c	FIXED	r4-16: prepare spell is dropped from copiable values
+613.2c	FIXED	Copies retain the prepare spell. Both Phyrexian Metamorph and a token copying Emeritus of Abundance enter prepared (r4-16, zones.cpp, r4_layers3 B-B2).
 613.3	OK	code read, no probe: no type, color or ability characteristic-defining ability conflict found; devoid is printed
 613.4	OK	r4_layers2 K T
-613.4a	FIXED	r4-17: not applied on the stack; also r4-10
+613.4a	FIXED	Characteristic-defining power and toughness apply on the stack. Stern Scolding cannot target a 4/5 Barrowgoyf spell (r4-17, r4-10, r4_layers3 A-A2).
 613.4b	OK	r4_layers2 K N2, r4_actions3 L
 613.4c	OK	r4_layers2 T
 613.4d	NA	no power/toughness switching card (checked against out/r4-cards.txt)
 613.5	DEF	definition or pointer to other rules
 613.6	FIXED	r4-3: r4_layers1 E F
 613.7	FIXED	r4-1: r4_layers1 A B
-613.7a	FIXED	r4-1: statics always go before timed effects
+613.7a	FIXED	Continuous effects from static abilities use their source's timestamp when sorted alongside timed effects (r4-1, continuous_effects.cpp).
 613.7b	OK	r4_layers2 L (timed effects in creation order)
 613.7c	FIXED	r4-2: r4_layers1 C, r4_misc D
-613.7d	FIXED	r4-1: no object timestamp; r4_layers1 B
+613.7d	FIXED	Permanents receive a timestamp on entry (r4-1, zones.cpp, r4_layers1 B).
 613.7e	FIXED	r4-1: r4_layers1 A
-613.7f	FIXED	r4-1: no timestamp is kept; no cube interaction found beyond r4-1
-613.7g	FIXED	r4-1: no timestamp is kept; no cube interaction found beyond r4-1
+613.7f	FIXED	turn_face_up assigns a new timestamp (r4-1, battle.cpp, leftovers_c).
+613.7g	FIXED	transform_permanent assigns a new timestamp (r4-1, zones.cpp).
 613.7h	NA	plane, vanguard and conspiracy objects are out of scope (checked against out/r4-cards.txt)
 613.7i	NA	plane, vanguard and conspiracy objects are out of scope (checked against out/r4-cards.txt)
 613.7j	NA	plane, vanguard and conspiracy objects are out of scope (checked against out/r4-cards.txt)
 613.7k	NA	no sticker is placed (checked against out/r4-cards.txt)
 613.7m	FIXED	permanents entering together get their timestamps in turn order; the order among one player's own is the order they are moved in, and no cube case was found where it matters
-613.7n	LIMIT	no timestamps, and no case found: Ghost Vacuum sets P/T in 7b over statics in 7a
+613.7n	LIMIT	Ghost Vacuum's Spirit and 1/1 effects receive timestamps after the permanent (zones.cpp). The 1/1 effect applies in layer 7b after 7a, so this case does not test a tie within one layer.
 613.8	DEF	definition or pointer to other rules
 613.8a	OK	code read, no probe: dependency is handled for selectors that read their own layer; r4_layers3 D covers Urborg with Yavimaya, which are independent
 613.8b	OK	code read, no probe: dependency is handled for selectors that read their own layer; r4_layers3 D covers Urborg with Yavimaya, which are independent
@@ -1300,14 +1300,14 @@ rule	status	evidence
 614.17d	OK	code read, no probe: only Containment Priest changes whether something enters, by replacement
 614.1a	DEF	definition or pointer to other rules
 614.1b	NA	no "skip" text in the cube (checked against out/r4-cards.txt)
-614.1c	FIXED	r4-9: choices skipped for tokens
-614.1d	FIXED	r4-6: a copied "enters tapped" is not applied
+614.1c	FIXED	A token copy of True-Name Nemesis asks its controller to choose a player as it enters (r4-9, r4_replace1 I2).
+614.1d	FIXED	Phyrexian Metamorph copying Baloth Prime enters tapped with six stun counters (r4-6, r4_replace1 F1).
 614.1e	NA	no "as this is turned face up" ability (checked against out/r4-cards.txt)
 614.2	DEF	definition or pointer to other rules
 614.3	OK	r4_actions1 T (Suplex lasts the turn)
 614.4	OK	code read, no probe: applicable() is evaluated as the event happens
 614.5	OK	r4_draws R, r4_actions1 P3
-614.6	FIXED	r4-8: the discard is lost when its destination is replaced; r4-7 for tokens. Draws and sacrifices are right
+614.6	FIXED	A discard redirected to exile by Dauthi Voidwalker or Yawgmoth's Will still triggers Ivora (r4-8, r4_replace1 H-H2). Token deaths are covered by r4-7, r4_replace1 G.
 614.7	OK	r4_actions3 E
 614.7a	OK	code read, no probe: zero damage raises no damage event
 614.8	NA	no regeneration; Snuff Out only forbids it (checked against out/r4-cards.txt)
@@ -1330,12 +1330,12 @@ rule	status	evidence
 616.1	OK	r4_draws O, r4_actions2 O
 616.1a	OK	r4_actions1 R
 616.1b	NA	no replacement changes who controls an entering object (checked against out/r4-cards.txt)
-616.1c	FIXED	r4-6: an order choice is offered against the copy effect
+616.1c	FIXED	The copy replacement is applied before other entry replacements (r4-6, zone_replacements.cpp).
 616.1d	LIMIT	the back-face entries come from the instruction, not from a competing replacement
 616.1e	OK	r4_actions2 O, r4_actions4 I
 616.1f	OK	r4_replace1 F4
 616.1g	OK	r4_draws N
-616.2	FIXED	r4-6: a replacement made applicable by the copy is missed
+616.2	FIXED	Entry replacements are checked again after copying, including True-Name Nemesis's player choice (r4-6, r4_replace1 F4).
 700.1	OK	event batches in zones.cpp; exception is r3-9
 700.10	NA	term not used by any cube card (Oracle text searched or read)
 700.11	NA	term not used by any cube card (Oracle text searched or read)
@@ -1465,7 +1465,7 @@ rule	status	evidence
 701.26a	OK	code read, no probe: tap_permanent returns early on a tapped permanent
 701.26b	OK	code read, no probe: tap_permanent returns early on a tapped permanent
 701.27	DEF	heading
-701.27a	FIXED	r4-15: token copies cannot transform
+701.27a	FIXED	A token copy of Ulvenwald Oddity keeps both faces and can transform. Phyrexian Metamorph copying it stays on the front face (r4-15, r4_actions3 A-A2).
 701.27b	DEF	definition or pointer to other rules
 701.27c	OK	r4_actions1 N
 701.27d	OK	r4_actions3 A2
@@ -1525,7 +1525,7 @@ rule	status	evidence
 701.39	DEF	heading
 701.39a	NA	no cube card uses bolster (checked against out/r4-cards.txt)
 701.3a	OK	r4_enter D
-701.3b	OK	code read, no probe: not probed: re-equipping the same creature has no visible effect without timestamps
+701.3b	OK	attach returns without changing the timestamp if the Equipment is already attached to that creature (auras.cpp, code review).
 701.3c	FIXED	r4-1: r4_layers1 A
 701.3d	OK	r4_layers3 N
 701.4	DEF	heading
@@ -1676,7 +1676,7 @@ rule	status	evidence
 701.9	DEF	heading
 701.9a	FIXED	r4-8: r4_replace1 H H2
 701.9b	OK	r4_actions2 O (random), r4_actions1 P (whole hand)
-701.9c	FIXED	r4-8: Blightsteel shuffled raises no discard either (documented, not run)
+701.9c	FIXED	Blightsteel Colossus's shuffle replacement changes the destination but preserves the discard event (r4-8, zone_replacements.cpp and zones.cpp, code review). Exile replacements are tested in r4_replace1 H-H2.
 702.1	DEF	general statement
 702.10	DEF	keyword title
 702.100	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
@@ -1953,7 +1953,7 @@ rule	status	evidence
 702.164c	NA	toxic: not on any cube card, token or emblem (grep)
 702.165	DEF	heading; see its subrules
 702.165a	OK	r5_kw5, r5_kw10
-702.165b	LIMIT	a copy keeps the abilities in the row order; not probed
+702.165b	OK	A hasty copy of Death-Greeter's Champion grants only double strike with backup (tests/rules_audit/r5_kw5.inc).
 702.165c	OK	granted ability comes from the printed row (cube_abilities.sql read)
 702.165d	OK	r5_kw5, r5_kw10
 702.166	DEF	heading; see its subrules
@@ -2474,7 +2474,7 @@ rule	status	evidence
 704.1	DEF	definition
 704.1a	DEF	definition
 704.2	DEF	definition
-704.3	LIMIT	all that leave go at once, but an Equipment falls off just before the deaths are worked out, within the same check; the creature dies either way, and only its last known power could differ
+704.3	FIXED	Illegal Equipment detaches after recording simultaneous deaths. Last known power includes the bonus only when the creature dies in that same check (tests/equipment_tests.cpp).
 704.4	OK	no check during resolution; r2_turn Ancestral Recall
 704.5	DEF	intro
 704.5a	OK	r2_sba draw, r2_model winners
@@ -2645,7 +2645,7 @@ rule	status	evidence
 712.6c	OK	reading
 712.6d	FIXED	r3-11
 712.6e	OK	Photon r3_x
-712.7	FIXED	r3-3 (cards that are copies don't transform: r3_d r3_r)
+712.7	FIXED	A single-faced Phyrexian Metamorph copying a transforming creature cannot transform. A token created with both faces can (r3-3, r3_d, r3_r, r4_actions3 A-A2).
 712.8	OK	front by default; r3_f
 712.8a	NA	no cube card is cast transformed
 712.8b	FIXED	r3-5 (from hand it works: r3_x)
@@ -2873,10 +2873,10 @@ rule	status	evidence
 733.2a	NA	shortcuts are for people; the engine plays every action
 733.2b	NA	shortcuts are for people; the engine plays every action
 733.2c	NA	shortcuts are for people; the engine plays every action
-733.3	FIXED	a position that comes up again after very many actions in a turn: the active player, or else the other one who had a choice, may not make the same choice again (endless_loops.h)
+733.3	FIXED	For a detected repeat, the active player or, if necessary, the other player must choose a different result when possible. Restrictions expire on the next turn (endless_loops.cpp, exact_rules_tests.cpp).
 733.4	FIXED	see 104.4b
-733.5	FIXED	passing and declining are never barred, so nobody has to act to end a loop (endless_loops.h)
-733.6	FIXED	declining to pay or to do something counts as mandatory in a loop (endless_loops.h)
+733.5	FIXED	Passing and declining are never barred, so nobody has to act to end a loop (endless_loops.cpp, forced).
+733.6	FIXED	Declining an optional action or payment counts as mandatory when checking a loop (endless_loops.cpp, forced).
 734.1	OK	r2_misc attack; actions are validated on the whole before any change
 734.2	OK	a refused action leaves priority where it was
 800.1	NA	multiplayer only; the game has two players

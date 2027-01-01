@@ -1,6 +1,3 @@
-// Tests of the draft simulator (draft/): what agents are told, how mana is paid for them, and that a paused draft goes on
-// exactly as if it had never stopped. draft_tests PART [NODE]: hidden, hidden2, pause, side or rest; with the path of node,
-// rest tests the agents that are programs too.
 #include "simulator.h"
 #include "zones.h"
 
@@ -50,7 +47,6 @@ void json_values() {
     }
 }
 
-// Every card a player can't see is changed; nothing they are told or offered may change with it.
 void hidden_cards(unsigned first, unsigned last) {
     long compared = 0;
     for (unsigned seed = first; seed <= last; ++seed) {
@@ -68,7 +64,6 @@ void hidden_cards(unsigned first, unsigned last) {
             const auto options = options_for(b, me, view);
             Battle c = b;
             const auto known = known_hand_cards(b, me);
-            // Cards the player is choosing among right now are known to them as well.
             std::set<int> shown(known.begin(), known.end());
             if (view.hand_choice) for (const auto& each : view.hand_choice->cards) shown.insert(each.object_id);
             if (view.look) for (const auto& each : view.look->cards) shown.insert(each.object_id);
@@ -153,7 +148,7 @@ void paying() {
         mana_table t({"Forest"}, {"Lightning Bolt"});
         check("nothing is offered that can't be paid for", t.find("Cast Lightning Bolt").empty());
     }
-    {   // each dual looks like two mana until it is tapped, so X = 14 was once looked for in every order of 12 lands
+    {
         const auto began = std::chrono::steady_clock::now();
         mana_table t({"Volcanic Island", "Tundra", "Underground Sea", "Tropical Island", "Badlands", "Taiga", "Plateau", "Savannah", "Bayou", "Scrubland", "Mountain", "Swamp"}, {"Mind Twist", "Jace, the Mind Sculptor"});
         std::string all;
@@ -165,7 +160,6 @@ void paying() {
     }
 }
 
-// Plays as the heuristic bot does, and notes everything it is told.
 struct spy : agent {
     std::unique_ptr<agent> inner = make_heuristic_agent();
     int stop_after = -1;
@@ -249,7 +243,6 @@ void separate_seats() {
     }
 }
 
-// Takes a companion card if it can, first names one that is in its deck, and then plays with it outside the game.
 struct companion_fan : spy {
     static inline std::atomic<int> refused{0}, named{0}, offered{0};
     answer pick(const pick_question& q) override {
@@ -289,7 +282,7 @@ void companions() {
     register_agent("companion fan", [](const json&) { return std::make_unique<companion_fan>(); });
     auto options = small({"companion fan", "companion fan"}, 5);
     options.cards = {"Lurrus of the Dream-Den"};
-    for (const auto& each : cards().cube) {   // only cards that Lurrus allows
+    for (const auto& each : cards().cube) {
         if (options.cards.size() == 48) break;
         if (each->card_name != options.cards.front() && companion_problem(named(options.cards.front()), {each}).empty()) options.cards.push_back(each->card_name);
     }
@@ -300,12 +293,10 @@ void companions() {
     check("the deck is played", results.size() == 2);
 }
 
-// Swaps a card before every later game, after first trying to put in one it hasn't got.
-// It draws first in the second games it may choose for, and tells who went first.
 struct swapper : spy {
     struct start { int seat, match, game; std::string why; bool plays; };
     static inline std::vector<start> starts{};
-    static inline std::map<std::string, std::pair<int, int>> began{};   // match:game -> seat asked, and whether it goes first
+    static inline std::map<std::string, std::pair<int, int>> began{};
     answer play_or_draw(const first_question& q) override {
         maybe_stop();
         ++asked;
@@ -412,7 +403,7 @@ void again_and_paused() {
         record.new_run(options.seed, options.rules, options.seats, json::object());
         int pauses = 0;
         std::string result;
-        for (const int stop : {5, 21, 14, 8, -1}) {   // stopped while drafting, while building, twice while playing
+        for (const int stop : {5, 21, 14, 8, -1}) {
             register_agent("spy", [stop](const json&) { auto a = std::make_unique<spy>(); a->stop_after = stop; return a; });
             try { result = summary(run_draft(cards(), options, &record)); } catch (const agent_unavailable&) { ++pauses; record.finish_run("paused", "limit"); }
             if (stop < 0) break;
@@ -426,7 +417,7 @@ void again_and_paused() {
         check("nothing is left to resume", record.latest_unfinished() == 0);
     }
     clear();
-    {   // drafted now, played later, by a program whose cube is in another order
+    {
         register_agent("spy", [](const json&) { return std::make_unique<spy>(); });
         recorder record(file);
         auto options = small({"spy", "heuristic", "random", "spy"}, 7);
@@ -458,12 +449,11 @@ void again_and_paused() {
     check("the draft stops rather than move for an agent", stopped);
 }
 
-// Chain of Smog may be copied for nothing, forever.
 void endless_loops() {
     std::vector<card_ref> deck;
     for (int i = 0; i < 16; ++i) deck.push_back(named("Chain of Smog"));
     for (int i = 0; i < 24; ++i) deck.push_back(named("Swamp"));
-    struct eager : agent {   // casts what it can and says yes to everything
+    struct eager : agent {
         answer pick(const pick_question&) override { return {}; }
         answer build(const deck_question&) override { return {}; }
         answer act(const game_question& q) override {
@@ -484,7 +474,6 @@ void endless_loops() {
     check("the heuristic bot leaves an endless loop: " + std::to_string(ended.moves), ended.moves < 20000);
 }
 
-// "Pass until ..." saves questions, and only that player's passes.
 void passing_ahead() {
     struct passer : agent {
         std::string until;
@@ -515,7 +504,6 @@ void passing_ahead() {
     check("it stops at the next main phase", !ahead.wrong);
 }
 
-// An agent that asks for it can build any legal move step by step, and start over.
 void building_moves() {
     struct builder : agent {
         std::mt19937 rng{5};
@@ -537,7 +525,7 @@ void building_moves() {
                 return a;
             }
             for (const auto& each : q.recent) wrong = wrong || each.choice.rfind("Another move", 0) == 0 || each.choice.rfind("Start over", 0) == 0;
-            if (last.build) { ++moves; a.choice = count - 1; }   // without it after too many fresh starts
+            if (last.build) { ++moves; a.choice = count - 1; }
             return a;
         }
     } one;

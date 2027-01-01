@@ -130,15 +130,18 @@ bool check_state_based_actions(Battle& b) {
             else if (engine_detail::change_control(b, loan.permanent_id, loan.previous, false)) changed = true;
         }
         if (engine_detail::start_legend_rule_choice(b)) return true;
+        std::vector<int> detach;
         for (auto& player : b.players)
             for (auto& object : player.battlefield) {
                 if (object.attached_to == 0) continue;
                 const permanent* attached = find_permanent(b, object.attached_to);
+                const bool aura = is_aura(b, object);
                 if (!attached || !current_has_type(b, *attached, card_type::creature) ||
                     current_has_type(b, object, card_type::creature) ||
-                    (!is_aura(b, object) && (!current_has_subtype(b, object, "Equipment") ||
-                                             has_protection_from(b, *attached, permanent_qualities(b, object))))) {
-                    object.attached_to = 0;
+                    (!aura && (!current_has_subtype(b, object, "Equipment") ||
+                               has_protection_from(b, *attached, permanent_qualities(b, object))))) {
+                    if (aura) object.attached_to = 0;
+                    else detach.push_back(object.id);
                     changed = true;
                 }
             }
@@ -192,18 +195,20 @@ bool check_state_based_actions(Battle& b) {
         std::vector<int> sagas;
         for (int id : engine_detail::sagas_to_sacrifice(b))
             if (std::find(deaths.begin(), deaths.end(), id) == deaths.end()) sagas.push_back(id);
-        if (deaths.empty() && sagas.empty()) return changed;
+        if (deaths.empty() && sagas.empty() && detach.empty()) return changed;
 
         changed = true;
-        if (sagas.empty()) {
-            engine_detail::move_battlefield_to_graveyard(b, deaths);
-        } else {
+        if (!sagas.empty()) {
             std::vector<zone_move> batch;
             for (int id : deaths) batch.push_back({id, {zone::graveyard}});
             for (int id : sagas) batch.push_back({id, engine_detail::sacrifice_destination()});
             engine_detail::move_cards_simultaneously(b, batch);
+        } else if (!deaths.empty()) {
+            engine_detail::move_battlefield_to_graveyard(b, deaths);
         }
         if (b.zone_moves) return changed;
+        for (int id : detach)
+            if (auto* equipment = find_permanent(b, id)) equipment->attached_to = 0;
         erase_all_tokens();
     }
 }

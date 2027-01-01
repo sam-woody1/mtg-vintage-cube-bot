@@ -1,4 +1,3 @@
-# Stage 4 part 4: sacrifice triggers.
 tracker any land | UPDATE card_triggers SET filter='land' WHERE card_id=1282 AND ability_index=1
 tracker any artifact | UPDATE card_triggers SET filter='artifact' WHERE card_id=1282 AND ability_index=2
 tracker no counter | DELETE FROM card_effects WHERE card_id=1282 AND ability_index=2

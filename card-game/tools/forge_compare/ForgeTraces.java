@@ -1,6 +1,3 @@
-// Plays random turns from random boards of cube cards in Forge (https://github.com/Card-Forge/forge,
-// GPL-3.0, not part of this repository) and writes what happened, for compare_forge to check.
-// See README.md in this folder.
 import com.google.common.collect.Lists;
 import forge.*;
 import forge.ai.*;
@@ -45,14 +42,13 @@ public class ForgeTraces {
     static int pick(int n) { return n <= 1 ? 0 : rng.nextInt(n); }
     static boolean coin() { return rng.nextBoolean(); }
 
-    // One scenario: what has been written so far, and how many more actions to take.
     static class Run {
         final StringBuilder text = new StringBuilder();
         int steps;
         int turns;
-        String before = "";      // the state before the action being tried
-        String pending = null;   // its line, written once it is known to have worked
-        int responses = 0;       // since the last state
+        String before = "";
+        String pending = null;
+        int responses = 0;
         SpellAbility response = null;
         Run(int steps, int turns) { this.steps = steps; this.turns = turns; }
         void line(String s) { text.append(s).append('\n'); }
@@ -71,7 +67,6 @@ public class ForgeTraces {
         }
     }
 
-    // Every choice the rules leave open is made at random; what isn't overridden is Forge's AI's own choice.
     static class Controller extends PlayerControllerAi {
         Controller(Game g, Player p, LobbyPlayer lp) { super(g, p, lp); }
 
@@ -104,7 +99,6 @@ public class ForgeTraces {
             return played;
         }
 
-        // Random targets for the whole chain. False if some part can't be given its least number of targets.
         boolean target(SpellAbility root, boolean mandatory) {
             boolean ok = true;
             for (SpellAbility s = root; s != null; s = s.getSubAbility()) {
@@ -242,11 +236,11 @@ public class ForgeTraces {
                 if (sa.isTrigger()) return new ArrayList<>();
                 throw new Stop("no legal modes");
             }
-            if (sa.getHostCard().hasKeyword(Keyword.ESCALATE)) num = Math.max(min, 1);   // the extra cost isn't paid here
+            if (sa.getHostCard().hasKeyword(Keyword.ESCALATE)) num = Math.max(min, 1);
             List<AbilitySub> chosen = new ArrayList<>();
             if (repeat) for (int i = Math.max(min, 1) + pick(num - Math.max(min, 1) + 1); i > 0; --i) chosen.add(legal.get(pick(legal.size())));
             else chosen = some(legal, Math.max(min, 1), num);
-            chosen.sort(Comparator.comparingInt(possible::indexOf));   // in the order printed (rule 700.2)
+            chosen.sort(Comparator.comparingInt(possible::indexOf));
             return chosen;
         }
         @Override public byte chooseColor(String message, SpellAbility sa, ColorSet colors) { return color(colors); }
@@ -264,10 +258,8 @@ public class ForgeTraces {
         @Override public boolean chooseBinary(SpellAbility sa, String q, BinaryChoiceType kind, Map<String, Object> params) { return coin(); }
         @Override public CounterType chooseCounterType(List<CounterType> options, SpellAbility sa, String prompt, Map<String, Object> params) { return options.get(pick(options.size())); }
         @Override public List<OptionalCostValue> chooseOptionalCosts(SpellAbility chosen, List<OptionalCostValue> costs) { return some(costs, 0, costs.size()); }
-        // The mana is in the pool: nothing is tapped to help.
         @Override public Map<Card, ManaCostShard> chooseCardsForConvokeOrImprovise(SpellAbility sa, ManaCost cost, CardCollectionView untapped, boolean artifacts, boolean creatures, Integer max) { return new HashMap<>(); }
         @Override public ReplacementEffect chooseSingleReplacementEffect(List<ReplacementEffect> r) { return r.get(pick(r.size())); }
-        // A shuffled library is put in alphabetical order, as compare_forge's build of the engine does.
         @Override public CardCollectionView cheatShuffle(CardCollectionView list) {
             List<Card> cards = Lists.newArrayList(list);
             cards.sort(Comparator.comparing(ForgeTraces::front));
@@ -302,7 +294,6 @@ public class ForgeTraces {
         static List<SpellAbility> next(Game g, Player p, PhaseType phase) {
             String state = state(g);
             if (run.pending != null) {
-                // The action failed before it reached the stack: forget it if nothing changed.
                 if (!g.getStack().isEmpty()) throw new Stop("stack");
                 if (state.equals(run.before)) run.line("same " + run.pending);
                 else run.line(run.pending);
@@ -312,7 +303,7 @@ public class ForgeTraces {
             run.line("state " + g.getPhaseHandler().getTurn() + " " + g.getPlayers().indexOf(p) + " " + (phase == PhaseType.MAIN1 ? 1 : 2) + " " + state);
             if (run.steps <= 0) throw new Stop("done");
             mana(g, p);
-            if (pick(5) == 0) {   // go on to combat, or to the next turn
+            if (pick(5) == 0) {
                 if (phase == PhaseType.MAIN2 && --run.turns < 0) throw new Stop("done");
                 --run.steps;
                 run.line("pass");
@@ -330,7 +321,6 @@ public class ForgeTraces {
             if (phase == PhaseType.MAIN2 && --run.turns < 0) throw new Stop("done");
             return null;
         }
-        // An instant or an ability while the other player's spell waits, or in a step without main phase actions.
         static List<SpellAbility> respond(Game g, Player p) {
             fill(p);
             SpellAbility sa = choose(g, p);
@@ -347,7 +337,6 @@ public class ForgeTraces {
             List<SpellAbility> all = new ArrayList<>(), options = new ArrayList<>();
             CardCollection hand = new CardCollection(), others = new CardCollection();
             for (Card c : ComputerUtilAbility.getAvailableCards(g, p)) (c.isInZone(ZoneType.Hand) || c.isInPlay() ? hand : others).add(c);
-            // Elsewhere the ways to cast a card already include the alternative costs.
             options.addAll(ComputerUtilAbility.getOriginalAndAltCostAbilities(ComputerUtilAbility.getSpellAbilities(hand, p), p));
             options.addAll(ComputerUtilAbility.getSpellAbilities(others, p));
             for (SpellAbility sa : options) {
@@ -357,7 +346,6 @@ public class ForgeTraces {
                 all.add(sa);
             }
             Collections.shuffle(all, rng);
-            // Every card gets the same chance, however many abilities it has.
             Map<Card, SpellAbility> byCard = new LinkedHashMap<>();
             for (SpellAbility sa : all) byCard.putIfAbsent(sa.getHostCard(), sa);
             for (SpellAbility sa : byCard.values()) {
@@ -395,7 +383,7 @@ public class ForgeTraces {
     }
     static String shown(Card c) {
         if (c.isToken()) return "token";
-        return c.isFaceDown() ? "facedown" : c.getName().replaceAll(" Token$", "");   // a card that copies a token
+        return c.isFaceDown() ? "facedown" : c.getName().replaceAll(" Token$", "");
     }
 
     static final Keyword[] KEYWORDS = {Keyword.FLYING, Keyword.FIRST_STRIKE, Keyword.DOUBLE_STRIKE, Keyword.TRAMPLE, Keyword.VIGILANCE,
@@ -417,7 +405,7 @@ public class ForgeTraces {
             s.append(" ~grave:").append(names(p.getCardsIn(ZoneType.Graveyard)));
             List<Card> exile = new ArrayList<>();
             for (Card c : p.getCardsIn(ZoneType.Exile))
-                if (c.getCurrentStateName() != CardStateName.PreparedSpell) exile.add(c);   // Forge's copy for a prepared creature
+                if (c.getCurrentStateName() != CardStateName.PreparedSpell) exile.add(c);
             s.append(" ~exile:").append(names(exile));
             StringBuilder lib = new StringBuilder();
             for (Card c : p.getCardsIn(ZoneType.Library)) lib.append(front(c)).append('^');
@@ -465,9 +453,7 @@ public class ForgeTraces {
         return c;
     }
 
-    // What they do depends on which mana paid for them, which this comparison leaves to each engine.
     static final Set<String> SKIPPED = Set.of("Together as One", "Pentad Prism", "Batroc the Leaper",
-        // Forge leaves out a target or makes an ability optional.
         "Saheeli, Sublime Artificer", "Uro, Titan of Nature's Wrath");
     static final Set<String> notOnField = Set.of("Walking Ballista", "True-Name Nemesis", "Phyrexian Metamorph");
 
@@ -486,10 +472,8 @@ public class ForgeTraces {
         Player first = g.getPlayers().get(0);
         g.getPhaseHandler().devModeSet(PhaseType.MAIN1, first, 3);
         run.line("scenario " + seed);
-        // The cards: no two the same, so a name says which one is meant.
         List<String> deck = new ArrayList<>(pool);
         Collections.shuffle(deck, rng);
-        // Each card in turn is in the first player's hand, whatever the others are.
         Collections.swap(deck, deck.indexOf(pool.get((int) (seed % pool.size()))), deck.size() - 1);
         String chosen = deck.remove(deck.size() - 1);
         int at = 0;
@@ -559,7 +543,7 @@ public class ForgeTraces {
             preferences.setPref(FPref.UI_LANGUAGE, "en-US");
             return null;
         });
-        if (count == 0) {   // check that Forge knows every card
+        if (count == 0) {
             for (String name : pool) if (FModel.getMagicDb().getCommonCards().getCard(name) == null) {
                 StaticData.instance().attemptToLoadCard(name);
                 if (FModel.getMagicDb().getCommonCards().getCard(name) == null) real.println("missing " + name);

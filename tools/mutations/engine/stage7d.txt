@@ -108,13 +108,13 @@
 === revolt not recorded
 @ zones.cpp
 <<<
-        b.players[leaving.controller].permanent_left_turn = b.turn_number;   // revolt
+        b.players[leaving.controller].permanent_left_turn = b.turn_number;
 >>>
 
 === revolt recorded for the other player
 @ zones.cpp
 <<<
-        b.players[leaving.controller].permanent_left_turn = b.turn_number;   // revolt
+        b.players[leaving.controller].permanent_left_turn = b.turn_number;
 >>>
         b.players[1 - leaving.controller].permanent_left_turn = b.turn_number;
 

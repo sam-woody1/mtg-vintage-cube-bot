@@ -1,4 +1,3 @@
-# Stage 3 part 5: combat damage triggers, discard and graveyard-exile costs, amounts from objects.
 blood no discard | UPDATE card_activated_abilities SET discard_cost=0 WHERE card_id=3016
 blood two discards | UPDATE card_activated_abilities SET discard_cost=2 WHERE card_id=3016
 blood free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=3016
