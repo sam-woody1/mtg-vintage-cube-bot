@@ -523,8 +523,8 @@ CREATE TABLE card_draw_replacements (
 --   nth_this_turn : for cast and draws: only that player's Nth this turn ("your second spell").
 -- Only the source's own cast and its being put into a graveyard from anywhere other than the
 -- battlefield are seen from outside the battlefield.
--- Static abilities (rule 604), active while the card is on the battlefield. See
--- docs/static-abilities-design.md. effect:
+-- Static abilities (rule 604), active while the card is on the battlefield.
+-- effect:
 --   adjust_stats, grant_keyword: change the affected permanents' characteristics, using
 --     continuous_operation (the same name) with continuous_power/toughness or
 --     continuous_argument (the keyword).
@@ -1229,7 +1229,7 @@ CREATE TABLE card_triggers (
 --   into your hand". Every card looked at is milled, together; the ones chosen for hand then go there
 --   from the graveyard if they are still there. Its amount may be amount_from 'event_amount' in a
 --   deals_combat_damage trigger ("mill that many cards").
---   Auras (docs/aura-design.md):
+--   Auras:
 --   enchant (an Aura's one 'cast' row, amount 0; every Aura has exactly one): "Enchant creature"
 --   (target 'creature', with an optional target_filter such as 'you_control') or "Enchant creature
 --   card in a graveyard" (target 'graveyard_creature'). The Aura spell targets it (rule 303.4a),

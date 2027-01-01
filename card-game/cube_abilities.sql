@@ -1322,7 +1322,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1061, 1, 'activated', 'grant_trigger', 1, 'none', 1),
     (1061, 1, 'triggered', 'draw', 1, 'you', 1);
 
--- static abilities (docs/static-abilities-design.md).
+-- Static abilities.
 -- Thalia, Guardian of Thraben: First strike. Noncreature spells cost {1} more to cast.
 INSERT INTO card_static_abilities (card_id, position, effect, amount, spell_filter, player)
     VALUES (1017, 1, 'cost_increase', 1, 'noncreature', 'each');
@@ -1822,7 +1822,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, sear
     (1041, 2, 'cast', 'search_library', 0, 'target_controller', 'Land', 'Basic', 'battlefield', 1, 1);
 
 -- Cogwork Librarian: a 4-mana 3/3 artifact creature. Its draft ability does nothing in a game,
--- so it has no rows (docs/cube-implementation-plan.md, "Draft-only text").
+-- so it has no rows.
 
 -- Deathrite Shaman: {T}: Exile target land card from a graveyard. Add one mana of any color.
 -- (Activate only as an instant.) / {B}, {T}: Exile target instant or sorcery card from a
@@ -3130,7 +3130,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_effects (card_id, position, event, action, amount, target, choice_filter)
     VALUES (1051, 1, 'cast', 'vote_exile', 0, 'none', 'nonland');
 
--- Auras (docs/aura-design.md).
+-- Auras.
 -- Animate Dead: Enchant creature card in a graveyard / When this Aura enters, if it's on the
 -- battlefield, it loses "enchant creature card in a graveyard" and gains "enchant creature put onto
 -- the battlefield with this Aura." Return enchanted creature card to the battlefield under your
